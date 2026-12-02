@@ -10,6 +10,7 @@ public final class KlipCoordinator {
     public let discoveryService: UDPDiscoveryService
     public let httpServer: LocalHTTPServer
     public let syncClient: PeerSyncClient
+    public let updateManager: UpdateManager
 
     public private(set) var peers: [PeerDevice] = []
     public private(set) var lastCopiedId: String?
@@ -32,6 +33,7 @@ public final class KlipCoordinator {
         self.discoveryService = discoveryService
         self.httpServer = httpServer
         self.syncClient = syncClient
+        self.updateManager = UpdateManager()
 
         wireCallbacks()
     }
@@ -62,6 +64,7 @@ public final class KlipCoordinator {
 
     public func onUIOpened() {
         historyStore.purgeExpired()
+        updateManager.checkIfNeeded()
     }
 
     public func copyEntryToClipboard(_ entry: ClipEntry) {

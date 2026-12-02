@@ -114,6 +114,27 @@ Some networks (such as mobile hotspots with AP isolation, corporate Wi-Fi, or Ta
 
 ---
 
+## GitHub Releases & In-App Auto-Update
+
+Both apps check `https://api.github.com/repos/iqbalhasanshanto-dev/klip/releases/latest` at most once every 12 hours (plus a manual **Check for updates** button in **Settings**) and let you **Update** or **Skip this version**.
+
+### Triggering a Release
+Push a semver tag to trigger [.github/workflows/release.yml](.github/workflows/release.yml), which builds `Klip-android.apk` and `Klip-macOS.zip` and attaches both to the GitHub Release:
+```bash
+git tag v1.0.1 && git push --tags
+```
+
+### Optional Android Release Signing Secrets
+For seamless in-place APK updates on Android (matching signatures across releases), configure these repository secrets under **GitHub → Settings → Secrets and variables → Actions**:
+- `KEYSTORE_BASE64`: Base64-encoded `.jks` / `.keystore` file (`base64 -i release.keystore | pbcopy`)
+- `KEYSTORE_PASSWORD`: Keystore password
+- `KEY_ALIAS`: Signing key alias
+- `KEY_PASSWORD`: Signing key password
+
+If these secrets are omitted, the workflow automatically falls back to building a debug-signed `Klip-android.apk`.
+
+---
+
 ## License
 
 MIT — see [LICENSE](LICENSE).

@@ -1,0 +1,209 @@
+import AppKit
+import Foundation
+import Observation
+
+public struct ReleaseInfo: Equatable, Sendable {
+    public let version: String
+    public let tagName: String
+    public let notes: String
+    public let downloadURL: URL
+    public let htmlURL: URL
+}
+
+@MainActor
+@Observable
+public final class UpdateManager {
+    public static let latestReleaseAPI = URL(string: "https://api.github.com/repos/iqbalhasanshanto-dev/klip/releases/latest")!
+    public static let checkIntervalMs: Int64 = 12 * 60 * 60 * 1000 // 12 hours
+
+    private enum Keys {
+        static let skippedVersion = "klip.skippedVersion"
+        static let lastCheckMs = "klip.lastUpdateCheckMs"
+    }
+
+    private let defaults: UserDefaults
+
+    public private(set) var availableRelease: ReleaseInfo?
+    public private(set) var isChecking: Bool = false
+    public private(set) var isDownloading: Bool = false
+    public private(set) var statusMessage: String?
+
+    public init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+    }
+
+    public var currentVersion: String {
+        let raw = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0"
+        return Self.normalizeVersion(raw)
+    }
+
+    public var skippedVersion: String? {
+        defaults.string(forKey: Keys.skippedVersion)
+    }
+
+    public func checkIfNeeded() {
+        let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
+        let lastMs = Int64(defaults.double(forKey: Keys.lastCheckMs))
+        guard lastMs == 0 || (nowMs - lastMs) >= Self.checkIntervalMs else { return }
+
+        Task {
+            await checkForUpdates(manual: false)
+        }
+    }
+
+    public func checkForUpdates(manual: Bool) async {
+        guard !isChecking else { return }
+        isChecking = true
+        if manual {
+            statusMessage = nil
+        }
+        defer { isChecking = false }
+
+        var request = URLRequest(url: Self.latestReleaseAPI)
+        request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+        request.setValue("Klip-macOS/\(currentVersion)", forHTTPHeaderField: "User-Agent")
+        request.timeoutInterval = 10
+
+        do {
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
+                if manual {
+                    statusMessage = "Unable to check for updates right now."
+                }
+                return
+            }
+
+            let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
+            defaults.set(Double(nowMs), forKey: Keys.lastCheckMs)
+
+            let decoded = try JSONDecoder().decode(GitHubReleaseDTO.self, from: data)
+            let latestVersion = Self.normalizeVersion(decoded.tag_name)
+
+            guard Self.isNewerVersion(latest: latestVersion, current: currentVersion) else {
+                availableRelease = nil
+                if manual {
+                    statusMessage = "You're up to date (v\(currentVersion))."
+                }
+                return
+            }
+
+            if !manual && skippedVersion == latestVersion {
+                return
+            }
+
+            let assetURLString = decoded.assets.first(where: { $0.name == "Klip-macOS.zip" })?.browser_download_url
+                ?? decoded.html_url
+            guard let downloadURL = URL(string: assetURLString),
+                  let htmlURL = URL(string: decoded.html_url) else {
+                return
+            }
+
+            availableRelease = ReleaseInfo(
+                version: latestVersion,
+                tagName: decoded.tag_name,
+                notes: decoded.body?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "",
+                downloadURL: downloadURL,
+                htmlURL: htmlURL
+            )
+            statusMessage = nil
+        } catch {
+            if manual {
+                statusMessage = "Update check failed: \(error.localizedDescription)"
+            }
+        }
+    }
+
+    public func skipAvailableVersion() {
+        guard let release = availableRelease else { return }
+        defaults.set(release.version, forKey: Keys.skippedVersion)
+        availableRelease = nil
+    }
+
+    public func dismissPrompt() {
+        availableRelease = nil
+    }
+
+    public func downloadAndRevealUpdate() async {
+        guard let release = availableRelease, !isDownloading else { return }
+
+        if release.downloadURL.pathExtension.lowercased() != "zip" {
+            NSWorkspace.shared.open(release.downloadURL)
+            return
+        }
+
+        isDownloading = true
+        statusMessage = "Downloading Klip v\(release.version)..."
+        defer { isDownloading = false }
+
+        do {
+            let (tempURL, response) = try await URLSession.shared.download(from: release.downloadURL)
+            guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
+                statusMessage = "Download failed. Opening release page..."
+                NSWorkspace.shared.open(release.htmlURL)
+                return
+            }
+
+            let downloadsDir = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first!
+            let zipDest = downloadsDir.appendingPathComponent("Klip-macOS.zip")
+            try? FileManager.default.removeItem(at: zipDest)
+            try FileManager.default.moveItem(at: tempURL, to: zipDest)
+
+            // Unzip using ditto to preserve macOS bundle structure & signature
+            let extractDir = downloadsDir.appendingPathComponent("Klip-v\(release.version)", isDirectory: true)
+            try? FileManager.default.removeItem(at: extractDir)
+            try FileManager.default.createDirectory(at: extractDir, withIntermediateDirectories: true)
+
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
+            process.arguments = ["-xk", zipDest.path, extractDir.path]
+            try process.run()
+            process.waitUntilExit()
+
+            let extractedApp = extractDir.appendingPathComponent("Klip.app")
+            if process.terminationStatus == 0 && FileManager.default.fileExists(atPath: extractedApp.path) {
+                NSWorkspace.shared.activateFileViewerSelecting([extractedApp])
+                statusMessage = "Downloaded & extracted Klip v\(release.version) in Downloads."
+            } else {
+                NSWorkspace.shared.activateFileViewerSelecting([zipDest])
+                statusMessage = "Downloaded Klip-macOS.zip to Downloads."
+            }
+            availableRelease = nil
+        } catch {
+            statusMessage = "Download failed: \(error.localizedDescription)"
+        }
+    }
+
+    public nonisolated static func normalizeVersion(_ raw: String) -> String {
+        var s = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if s.hasPrefix("v") || s.hasPrefix("V") {
+            s.removeFirst()
+        }
+        return s
+    }
+
+    public nonisolated static func isNewerVersion(latest: String, current: String) -> Bool {
+        let lParts = normalizeVersion(latest).split(separator: ".").map { Int($0) ?? 0 }
+        let cParts = normalizeVersion(current).split(separator: ".").map { Int($0) ?? 0 }
+        let maxCount = max(lParts.count, cParts.count)
+        for i in 0..<maxCount {
+            let l = i < lParts.count ? lParts[i] : 0
+            let c = i < cParts.count ? cParts[i] : 0
+            if l != c {
+                return l > c
+            }
+        }
+        return false
+    }
+}
+
+private struct GitHubReleaseDTO: Decodable {
+    let tag_name: String
+    let body: String?
+    let html_url: String
+    let assets: [GitHubAssetDTO]
+}
+
+private struct GitHubAssetDTO: Decodable {
+    let name: String
+    let browser_download_url: String
+}

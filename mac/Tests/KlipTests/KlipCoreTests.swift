@@ -66,4 +66,11 @@ final class KlipCoreTests: XCTestCase {
         XCTAssertFalse(CryptoAuth.verifyHmacProof(sharedToken: token, deviceId: deviceId, timestampMs: now, proof: proof, nowMs: now + 120_000))
         XCTAssertFalse(CryptoAuth.verifyHmacProof(sharedToken: "wrong", deviceId: deviceId, timestampMs: now, proof: proof, nowMs: now))
     }
+
+    func testSemverComparison() {
+        XCTAssertTrue(UpdateManager.isNewerVersion(latest: "v1.0.1", current: "1.0.0"))
+        XCTAssertTrue(UpdateManager.isNewerVersion(latest: "1.2.0", current: "1.1.9"))
+        XCTAssertFalse(UpdateManager.isNewerVersion(latest: "v1.0.0", current: "1.0.0"))
+        XCTAssertFalse(UpdateManager.isNewerVersion(latest: "0.9.9", current: "1.0.0"))
+    }
 }

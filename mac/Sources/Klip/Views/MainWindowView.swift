@@ -59,6 +59,9 @@ public struct MainWindowView: View {
             Divider().overlay(KlipTheme.border)
             VStack(spacing: 0) {
                 topBarView
+                if let release = coordinator.updateManager.availableRelease {
+                    updateBannerView(release)
+                }
                 Divider().overlay(KlipTheme.border)
                 mainContentArea
                 Divider().overlay(KlipTheme.border)
@@ -707,6 +710,33 @@ public struct MainWindowView: View {
                 settingCard {
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
+                            Text("Software updates")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(KlipTheme.textPrimary)
+                            Text(coordinator.updateManager.statusMessage ?? "Current version: v\(coordinator.updateManager.currentVersion)")
+                                .font(.system(size: 12))
+                                .foregroundStyle(KlipTheme.textSecondary)
+                        }
+                        Spacer()
+                        Button(coordinator.updateManager.isChecking ? "Checking..." : "Check for updates") {
+                            Task {
+                                await coordinator.updateManager.checkForUpdates(manual: true)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(coordinator.updateManager.isChecking)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(KlipTheme.textOnMint)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 7)
+                        .background(KlipTheme.mint)
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                    }
+                }
+
+                settingCard {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
                             Text("Clear clipboard history")
                                 .font(.system(size: 14, weight: .semibold))
                                 .foregroundStyle(KlipTheme.textPrimary)
@@ -726,6 +756,48 @@ public struct MainWindowView: View {
             }
             .padding(24)
         }
+    }
+
+    private func updateBannerView(_ release: ReleaseInfo) -> some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Update available · v\(release.version)")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(KlipTheme.mint)
+                if !release.notes.isEmpty {
+                    Text(release.notes)
+                        .font(.system(size: 11))
+                        .foregroundStyle(KlipTheme.textSecondary)
+                        .lineLimit(2)
+                }
+            }
+            Spacer()
+            Button("Skip this version") {
+                coordinator.updateManager.skipAvailableVersion()
+            }
+            .buttonStyle(.plain)
+            .font(.system(size: 12, weight: .medium))
+            .foregroundStyle(KlipTheme.textSecondary)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+
+            Button(coordinator.updateManager.isDownloading ? "Downloading..." : "Update") {
+                Task {
+                    await coordinator.updateManager.downloadAndRevealUpdate()
+                }
+            }
+            .buttonStyle(.plain)
+            .disabled(coordinator.updateManager.isDownloading)
+            .font(.system(size: 12, weight: .semibold))
+            .foregroundStyle(KlipTheme.textOnMint)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .background(KlipTheme.mint)
+            .clipShape(RoundedRectangle(cornerRadius: 8))
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 10)
+        .background(KlipTheme.mintSubtle)
     }
 
     private func settingCard<Content: View>(@ViewBuilder content: () -> Content) -> some View {

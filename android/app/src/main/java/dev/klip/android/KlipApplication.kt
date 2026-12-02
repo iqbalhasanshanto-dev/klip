@@ -7,6 +7,7 @@ import dev.klip.android.data.KlipPreferences
 import dev.klip.android.network.LocalHttpServer
 import dev.klip.android.network.PeerSyncClient
 import dev.klip.android.network.UdpDiscoveryManager
+import dev.klip.android.update.UpdateManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -33,10 +34,14 @@ class KlipApplication : Application() {
     lateinit var clipboardMonitor: ClipboardMonitor
         private set
 
+    lateinit var updateManager: UpdateManager
+        private set
+
     override fun onCreate() {
         super.onCreate()
         preferences = KlipPreferences(this)
         historyStore = ClipboardHistoryStore(File(filesDir, "klip_history.json"))
+        updateManager = UpdateManager(this, appScope)
 
         clipboardMonitor = ClipboardMonitor(
             context = this,

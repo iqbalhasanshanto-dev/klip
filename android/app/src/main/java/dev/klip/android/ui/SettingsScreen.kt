@@ -40,6 +40,10 @@ import dev.klip.android.ui.theme.KlipColors
 fun SettingsScreen(
     settings: KlipSettings,
     hasReadLogsPermission: Boolean,
+    currentVersion: String,
+    isCheckingUpdates: Boolean,
+    updateStatusMessage: String?,
+    onCheckForUpdates: () -> Unit,
     onToggleAutoSync: (Boolean) -> Unit,
     onSaveTokenAndName: (token: String, deviceName: String) -> Unit,
     onCopyAdbCommand: (String) -> Unit,
@@ -287,6 +291,47 @@ fun SettingsScreen(
                     ),
                 ) {
                     Text("Copy ADB command")
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        // Software Updates
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = KlipColors.SurfaceCard,
+            shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(1.dp, KlipColors.BorderSubtle),
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text(
+                    text = "Software updates",
+                    color = KlipColors.TextPrimary,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = updateStatusMessage ?: "Current version: v$currentVersion",
+                    color = KlipColors.TextSecondary,
+                    fontSize = 13.sp,
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                Button(
+                    onClick = onCheckForUpdates,
+                    enabled = !isCheckingUpdates,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = KlipColors.Mint,
+                        contentColor = KlipColors.TextOnMint,
+                    ),
+                ) {
+                    Text(
+                        if (isCheckingUpdates) "Checking..." else "Check for updates",
+                        fontWeight = FontWeight.SemiBold,
+                    )
                 }
             }
         }

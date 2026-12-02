@@ -38,6 +38,7 @@ class MainActivity : ComponentActivity() {
         KlipSyncService.start(this)
         val app = application as KlipApplication
         app.historyStore.purgeExpired()
+        app.updateManager.checkIfNeeded()
 
         setContent {
             KlipTheme {

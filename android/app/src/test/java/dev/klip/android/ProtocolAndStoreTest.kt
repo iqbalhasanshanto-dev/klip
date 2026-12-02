@@ -4,6 +4,7 @@ import dev.klip.android.data.ClipboardHistoryStore
 import dev.klip.android.protocol.ClipEntry
 import dev.klip.android.protocol.ClipKind
 import dev.klip.android.protocol.CryptoAuth
+import dev.klip.android.update.UpdateManager
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -94,5 +95,13 @@ class ProtocolAndStoreTest {
         val roundTrip = ClipEntry.fromJson(entry.toJson())
         assertNotNull(roundTrip)
         assertEquals(entry, roundTrip)
+    }
+
+    @Test
+    fun `semver comparison handles v-prefix and patch bumps`() {
+        assertTrue(UpdateManager.isNewerVersion("v1.0.1", "1.0.0"))
+        assertTrue(UpdateManager.isNewerVersion("1.2.0", "1.1.9"))
+        assertFalse(UpdateManager.isNewerVersion("v1.0.0", "1.0.0"))
+        assertFalse(UpdateManager.isNewerVersion("0.9.9", "1.0.0"))
     }
 }
