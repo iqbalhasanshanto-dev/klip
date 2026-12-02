@@ -27,6 +27,9 @@ mkdir -p "$MACOS_DIR" "$RESOURCES_DIR"
 cp "$BIN_PATH" "$MACOS_DIR/Klip"
 chmod +x "$MACOS_DIR/Klip"
 cp "$ROOT_DIR/Sources/Klip/Info.plist" "$CONTENTS_DIR/Info.plist"
+if [[ -f "$ROOT_DIR/Resources/AppIcon.icns" ]]; then
+  cp "$ROOT_DIR/Resources/AppIcon.icns" "$RESOURCES_DIR/AppIcon.icns"
+fi
 
 # Ad-hoc sign so macOS Gatekeeper / local network permissions behave cleanly
 if command -v codesign >/dev/null 2>&1; then

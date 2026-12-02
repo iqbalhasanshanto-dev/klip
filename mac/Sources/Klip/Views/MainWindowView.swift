@@ -613,6 +613,23 @@ public struct MainWindowView: View {
                     .foregroundStyle(KlipTheme.textPrimary)
 
                 settingCard {
+                    Toggle(isOn: Binding(
+                        get: { coordinator.settings.launchAtLogin },
+                        set: { coordinator.settings.setLaunchAtLogin($0) }
+                    )) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Launch at login")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(KlipTheme.textPrimary)
+                            Text(coordinator.settings.launchAtLoginStatus ?? "Keep automatic sync ready when your Mac starts.")
+                                .font(.system(size: 12))
+                                .foregroundStyle(KlipTheme.textSecondary)
+                        }
+                    }
+                    .tint(KlipTheme.mint)
+                }
+
+                settingCard {
                     Toggle(isOn: $coordinator.settings.autoSyncEnabled) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Automatic clipboard sync")

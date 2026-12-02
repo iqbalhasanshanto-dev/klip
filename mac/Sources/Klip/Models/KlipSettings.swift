@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import ServiceManagement
 
 @MainActor
 @Observable
@@ -46,6 +47,9 @@ public final class KlipSettings {
         didSet { defaults.set(staticPeerPort, forKey: Keys.staticPeerPort) }
     }
 
+    public var launchAtLogin: Bool
+    public var launchAtLoginStatus: String?
+
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
 
@@ -88,6 +92,41 @@ public final class KlipSettings {
         self.staticPeerIP = defaults.string(forKey: Keys.staticPeerIP) ?? ""
         let savedPort = defaults.integer(forKey: Keys.staticPeerPort)
         self.staticPeerPort = savedPort > 0 ? savedPort : Int(Self.httpPort)
+
+        let isAppBundle = Bundle.main.bundleURL.pathExtension == "app"
+        if isAppBundle {
+            let status = SMAppService.mainApp.status
+            self.launchAtLogin = (status == .enabled)
+            self.launchAtLoginStatus = status == .requiresApproval
+                ? "Approve Klip in System Settings → Login Items"
+                : nil
+        } else {
+            self.launchAtLogin = false
+            self.launchAtLoginStatus = "Available when running from Klip.app"
+        }
+    }
+
+    public func setLaunchAtLogin(_ enabled: Bool) {
+        guard Bundle.main.bundleURL.pathExtension == "app" else {
+            launchAtLogin = false
+            launchAtLoginStatus = "Available when running from Klip.app"
+            return
+        }
+        do {
+            if enabled {
+                try SMAppService.mainApp.register()
+            } else {
+                try SMAppService.mainApp.unregister()
+            }
+            let status = SMAppService.mainApp.status
+            launchAtLogin = (status == .enabled)
+            launchAtLoginStatus = status == .requiresApproval
+                ? "Approve Klip in System Settings → Login Items"
+                : nil
+        } catch {
+            launchAtLogin = (SMAppService.mainApp.status == .enabled)
+            launchAtLoginStatus = "Could not update login item: \(error.localizedDescription)"
+        }
     }
 
     public func regeneratePairingToken() {

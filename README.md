@@ -100,6 +100,20 @@ Some networks (such as mobile hotspots with AP isolation, corporate Wi-Fi, or Ta
 
 ---
 
+## v1.0.0 Quick-Start & Troubleshooting
+
+### Quick-Start
+1. **macOS:** Run `cd mac && ./scripts/build-app.sh`, move `mac/build/Klip.app` to `/Applications`, launch it (it runs in the menu bar with no Dock icon), and optionally enable **Launch at login** in **Settings**.
+2. **Android:** Run `cd android && ./gradlew assembleDebug`, install `app-debug.apk` on your Galaxy S24 Ultra, and allow notifications so the foreground sync service stays active.
+3. **Pair:** Set the same **Shared Auth Token (`X-Klip-Token`)** on both devices.
+
+### Troubleshooting
+- **macOS Local Network Permission:** On first launch on macOS Sequoia/Sonoma, allow Klip when prompted for *"find and connect to devices on your local network"* (or enable it under **System Settings → Privacy & Security → Local Network**).
+- **Galaxy S24 Ultra Background Sync:** To prevent One UI from sleeping `KlipSyncService`, set Klip's battery usage to **Unrestricted** (**Settings → Apps → Klip → Battery → Unrestricted**).
+- **Devices Not Discovering Each Other:** Verify both devices use the same `X-Klip-Token` and are on the same Wi-Fi/hotspot without client isolation—or enter the Mac/Phone IP in **Static / Tailscale IP override**.
+
+---
+
 ## License
 
 MIT — see [LICENSE](LICENSE).
