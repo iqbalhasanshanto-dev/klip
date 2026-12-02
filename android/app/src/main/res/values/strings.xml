@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Klip</string>
+    <string name="tile_label">Push to Mac</string>
+    <string name="share_label">Send to Klip</string>
+</resources>
