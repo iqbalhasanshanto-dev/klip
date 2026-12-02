@@ -108,7 +108,9 @@ public final class PeerSyncClient {
             guard let http = response as? HTTPURLResponse, http.statusCode == 200 else { return }
             let decoded = try JSONDecoder().decode(ClipsListResponse.self, from: data)
             for clip in decoded.clips.sorted(by: { $0.createdAt < $1.createdAt }) {
-                onRemoteClipReceived?(clip)
+                if CryptoAuth.sha256Hex(clip.text) == clip.hash.lowercased() {
+                    onRemoteClipReceived?(clip)
+                }
             }
             onPeerHealthVerified?(peer)
         } catch {
@@ -136,7 +138,8 @@ public final class PeerSyncClient {
                 } else if line.hasPrefix("data:") {
                     let payload = line.dropFirst(5).trimmingCharacters(in: .whitespaces)
                     if currentEvent == "clip", let data = payload.data(using: .utf8),
-                       let clip = try? JSONDecoder().decode(ClipEntry.self, from: data) {
+                       let clip = try? JSONDecoder().decode(ClipEntry.self, from: data),
+                       CryptoAuth.sha256Hex(clip.text) == clip.hash.lowercased() {
                         onRemoteClipReceived?(clip)
                     }
                     onPeerHealthVerified?(peer)

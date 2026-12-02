@@ -10,6 +10,7 @@
 
 # macOS / Swift / Xcode
 mac/.build/
+mac/build/
 mac/.swiftpm/
 mac/DerivedData/
 mac/*.xcworkspace/xcuserdata/

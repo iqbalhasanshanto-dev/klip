@@ -145,10 +145,14 @@ public final class KlipCoordinator {
         guard settings.autoSyncEnabled else { return false }
         let trimmed = entry.text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return false }
+        guard CryptoAuth.sha256Hex(entry.text) == entry.hash.lowercased() else { return false }
 
-        // Apply to local pasteboard with loop-prevention hash recorded
-        clipboardMonitor.applyRemoteClip(entry)
+        let latestLocalCreatedAt = historyStore.entries.first?.createdAt ?? 0
         let result = historyStore.upsert(entry)
+        // Apply to local pasteboard with loop-prevention hash recorded only if this clip is newest
+        if entry.createdAt >= latestLocalCreatedAt {
+            clipboardMonitor.applyRemoteClip(result.entry)
+        }
         return result.deduplicated
     }
 
@@ -161,10 +165,13 @@ public final class KlipCoordinator {
             peers[idx].host = peer.host
             peers[idx].httpPort = peer.httpPort
             peers[idx].lastSeenMs = nowMs
+            peers[idx].lastSyncedAtMs = nowMs
             syncClient.ensureConnected(to: peers[idx], lastSyncedAtMs: lastSynced)
         } else {
-            peers.append(peer)
-            syncClient.ensureConnected(to: peer, lastSyncedAtMs: 0)
+            var newPeer = peer
+            newPeer.lastSyncedAtMs = nowMs
+            peers.append(newPeer)
+            syncClient.ensureConnected(to: newPeer, lastSyncedAtMs: 0)
         }
     }
 

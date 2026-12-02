@@ -242,8 +242,8 @@ class PeerSyncClient(
     }
 
     private fun ingestRemoteClip(entry: ClipEntry) {
-        if (CryptoAuth.sha256Hex(entry.text) != entry.hash) return
-        store.markReceivedRemote(entry.hash)
+        if (CryptoAuth.sha256Hex(entry.text) != entry.hash.lowercase()) return
+        val latestLocalCreatedAt = store.entries.value.firstOrNull()?.createdAt ?: 0L
         val result = store.upsertClip(
             text = entry.text,
             sourceDevice = entry.sourceDevice,
@@ -251,7 +251,10 @@ class PeerSyncClient(
             id = entry.id,
         )
         if (!result.expired) {
-            onRemoteClipReceived(result.entry ?: entry)
+            if (entry.createdAt >= latestLocalCreatedAt) {
+                store.markReceivedRemote(entry.hash)
+                onRemoteClipReceived(result.entry ?: entry)
+            }
             _lastSyncMs.value = System.currentTimeMillis()
         }
     }

@@ -167,7 +167,8 @@ public final class LocalHTTPServer {
             sendJSONResponse(connection: connection, status: "200 OK", body: ClipsListResponse(clips: clips), closeAfter: true)
 
         case ("POST", "/v1/clips"):
-            guard let entry = try? JSONDecoder().decode(ClipEntry.self, from: req.body) else {
+            guard let entry = try? JSONDecoder().decode(ClipEntry.self, from: req.body),
+                  CryptoAuth.sha256Hex(entry.text) == entry.hash.lowercased() else {
                 sendPlainResponse(connection: connection, status: "400 Bad Request", body: "{\"error\":\"Invalid ClipEntry\"}", contentType: "application/json")
                 return
             }
