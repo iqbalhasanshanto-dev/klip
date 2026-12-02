@@ -1,137 +1,157 @@
+<div align="center">
+
+<img src="design/Klip.svg" width="72" alt="Klip Logo" />
+
 # Klip
 
-A lightweight, zero-cloud, open-source (MIT) local clipboard sync application for **macOS (Apple Silicon, macOS 14+)** and **Android (Samsung Galaxy S24 Ultra, Min SDK 33 / Target SDK 35)**.
+**A lightweight, zero-cloud, open-source local clipboard sync app for macOS and Android.**
+
+[![Latest Release](https://img.shields.io/github/v/release/iqbalhasanshanto-dev/klip?color=A9E9CC&label=release&style=flat-square)](https://github.com/iqbalhasanshanto-dev/klip/releases/latest)
+[![macOS](https://img.shields.io/badge/macOS-14%2B%20(Apple%20Silicon)-1A1F1B?style=flat-square&logo=apple&logoColor=white)](https://github.com/iqbalhasanshanto-dev/klip/releases/latest/download/Klip-macOS.zip)
+[![Android](https://img.shields.io/badge/Android-13%2B%20(SDK%2033--35)-1A1F1B?style=flat-square&logo=android&logoColor=A9E9CC)](https://github.com/iqbalhasanshanto-dev/klip/releases/latest/download/Klip-android.apk)
+[![License: MIT](https://img.shields.io/badge/License-MIT-A9E9CC?style=flat-square)](LICENSE)
+
+</div>
 
 ---
 
-## Features & Architecture
+## Downloads & Releases
 
-- **Zero Cloud & Zero Telemetry:** All discovery and clipboard sync happen directly between your devices over your local Wi-Fi, mobile hotspot, or Tailscale mesh—built exclusively with native platform APIs (`Network.framework`, `CryptoKit`, `URLSession`, `java.net`, `HttpURLConnection`, `MessageDigest`).
-- **Real-Time Bidirectional Sync:**
-  - **Discovery:** UDP broadcast on port `5051` every `5s` using `HMAC-SHA256(sharedToken, "<deviceId>:<timestampMs>")` (never broadcasting the raw secret), with a `15s` offline timeout.
-  - **Transport:** Local HTTP + Server-Sent Events (SSE) on port `5050` (`/v1/health`, `/v1/events`, `/v1/clips`), with `?mode=poll` long-polling fallback and `X-Klip-Token` authentication (`401` on mismatch).
+| Version | macOS (Apple Silicon) | Android (APK) | Release Notes |
+| :--- | :--- | :--- | :--- |
+| **Latest** | [Klip-macOS.zip](https://github.com/iqbalhasanshanto-dev/klip/releases/latest/download/Klip-macOS.zip) | [Klip-android.apk](https://github.com/iqbalhasanshanto-dev/klip/releases/latest/download/Klip-android.apk) | Always points to the newest GitHub Release |
+| **v1.0.1** | [Klip-macOS.zip](https://github.com/iqbalhasanshanto-dev/klip/releases/download/v1.0.1/Klip-macOS.zip) | [Klip-android.apk](https://github.com/iqbalhasanshanto-dev/klip/releases/download/v1.0.1/Klip-android.apk) | GitHub Releases CI/CD + in-app Update / Skip auto-updater |
+| **v1.0.0** | [Klip-macOS.zip](https://github.com/iqbalhasanshanto-dev/klip/releases/download/v1.0.0/Klip-macOS.zip) | [Klip-android.apk](https://github.com/iqbalhasanshanto-dev/klip/releases/download/v1.0.0/Klip-android.apk) | Initial release |
+
+> [!NOTE]
+> When tagging a new `v*.*.*` release, add a row above so direct download links stay up to date.
+
+---
+
+## Features
+
+- **Bidirectional Auto-Sync:** Copy plain text or a URL on your Mac and it appears on your Android clipboard automatically (and vice versa).
+- **Direct In-App Copy:** Click or tap any entry in the history list to copy it straight to the local clipboard and sync it across.
+- **8-Hour Rolling History:** Local clipboard history is retained for `8 hours` (`28,800s`) and automatically purged on every copy event, sync event, and UI open.
 - **Plain Text & URLs Only:** Images, screenshots, and binary blobs are ignored so they never overwrite your text clipboard history.
-- **Loop Prevention & Deduplication:** Tracks `lastReceivedRemoteHash` (`SHA-256`) to prevent echo loops, and deduplicates identical entries by bumping `createdAt` to the top.
-- **8-Hour Rolling History:** Stores `{ id, text, hash, sourceDevice, createdAt }` locally and automatically purges entries older than `8 hours` (`28,800,000 ms`) on every copy event, sync event, and UI open. Tap/click any entry to copy and sync it immediately.
-
-See [docs/protocol.md](docs/protocol.md) for the full wire protocol and architecture specification.
+- **SHA-256 Loop Prevention & Deduplication:** Tracks `lastReceivedRemoteHash` to prevent echo loops and bumps duplicate hashes to the top instead of creating duplicate rows.
+- **In-App Auto-Updater:** Checks GitHub Releases at most once every 12 hours (plus a manual **Check for updates** button in **Settings**) with **Update** and **Skip this version** choices.
 
 ---
 
-## Repository Structure
+## Architecture & Protocol
 
-```text
-Klip/
-├── mac/                  # Native Swift/SwiftUI macOS menu bar app (LSUIElement = true)
-│   └── scripts/
-│       └── build-app.sh  # Builds release binary & packages mac/build/Klip.app
-├── android/              # Native Kotlin/Jetpack Compose Android app
-├── docs/
-│   └── protocol.md       # Shared sync protocol & architecture spec (v1)
-├── design/               # UI reference exports (macOS & S24 Ultra)
-├── LICENSE               # MIT License
-└── README.md
-```
+Klip is built exclusively with native platform APIs (`Network.framework`, `CryptoKit`, `URLSession`, `java.net`, `HttpURLConnection`, `MessageDigest`)—zero cloud servers, zero telemetry, and zero heavy third-party libraries.
 
----
+| Component | Details |
+| :--- | :--- |
+| **Discovery** | UDP broadcast on port `5051` every `5s` with `HMAC-SHA256(sharedToken, "<deviceId>:<timestampMs>")` (±60s skew); `15s` offline timeout |
+| **Real-Time Sync** | Local HTTP + Server-Sent Events (SSE) on port `5050` (`/v1/health`, `/v1/events`, `/v1/clips`) + `?mode=poll` long-polling fallback |
+| **Authentication** | `X-Klip-Token` header enforced on all port `5050` endpoints (`401 Unauthorized` on mismatch) |
+| **Network Override** | Optional **Static / Tailscale IP override** (`<ip>:5050`) when UDP broadcast is blocked (e.g., mobile hotspots or Tailscale) |
+| **Wire Schema** | `{ "id": "uuid", "text": "...", "hash": "sha256-hex", "sourceDevice": "...", "createdAt": 1764695283123 }` |
 
-## Building & Running on macOS (Apple Silicon, macOS 14+)
-
-1. Package the menu bar app (`Klip.app` with `LSUIElement = true`, no Dock icon):
-   ```bash
-   cd mac
-   ./scripts/build-app.sh
-   ```
-2. Launch `mac/build/Klip.app` (or copy it to `/Applications`):
-   ```bash
-   open mac/build/Klip.app
-   ```
-3. Run unit tests:
-   ```bash
-   cd mac
-   swift test
-   ```
-   *(If `xcode-select` points to CommandLineTools, prefix with `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift test`.)*
+See [docs/protocol.md](docs/protocol.md) for the complete protocol and architecture specification.
 
 ---
 
-## Building & Installing on Android (Min SDK 33 / Target SDK 35)
+## Quick Start
 
-1. Build the debug APK and run unit tests (requires JDK 17/21 and Android SDK 35):
-   ```bash
-   cd android
-   ./gradlew testDebugUnitTest assembleDebug
-   ```
-2. Install onto your connected phone via ADB:
-   ```bash
-   adb install -r android/app/build/outputs/apk/debug/app-debug.apk
-   ```
+### 1. macOS (Apple Silicon, macOS 14+)
+1. Download and unzip [Klip-macOS.zip](https://github.com/iqbalhasanshanto-dev/klip/releases/latest/download/Klip-macOS.zip), then drag `Klip.app` to `/Applications`.
+2. Launch **Klip** (it runs in the menu bar with `LSUIElement = true` and no Dock icon).
+3. Allow **Local Network** access when macOS prompts (or under **System Settings → Privacy & Security → Local Network**).
+4. *(Optional)* Enable **Launch at login** in **Settings**.
 
-### Pairing with `X-Klip-Token`
+### 2. Android (Android 13+ / Galaxy S24 Ultra)
+1. Download and install [Klip-android.apk](https://github.com/iqbalhasanshanto-dev/klip/releases/latest/download/Klip-android.apk) and allow notifications so the foreground sync service stays active.
+2. Set battery usage to **Unrestricted** (**Settings → Apps → Klip → Battery → Unrestricted**) so One UI does not sleep background sync.
+3. Open **Settings** on both Mac and Android and set the same **Shared Auth Token (`X-Klip-Token`)**.
 
-1. Open **Klip** on your Mac (menu bar icon → **Settings** / **Sync & privacy**) and on your Android device (**Settings**).
-2. Set the same **Shared Auth Token (`X-Klip-Token`)** on both devices (default is `klip-local-sync`; change this to your own secret).
-3. Both devices will automatically discover each other on the same Wi-Fi LAN and show **Connected** under **Devices**.
-
-### Phone → Mac Background Sync Options
-
-Android 13+ restricts background `ClipboardManager` reads by default. Klip supports both zero-ADB fallbacks and an optional one-line ADB permission:
-
-- **Zero-ADB Fallbacks (Works Out of the Box):**
-  - **Quick Settings Tile (`Push to Mac`):** Swipe down One UI Quick Settings and tap **Push to Mac** to sync your current clipboard immediately.
-  - **Share Sheet (`Send to Klip`):** Select any text or link in any app → **Share** → **Send to Klip**.
-  - **In-App Tap / `+` Manual Clip:** Opening Klip automatically captures your current clipboard, or tap `+` to paste & sync.
+### 3. Phone → Mac Capture Options (Zero-ADB vs. 1-Line ADB)
+Android 13+ restricts background `ClipboardManager` reads by default. Choose either workflow:
+- **Zero-ADB Fallbacks (Out of the Box):**
+  - **Quick Settings Tile (`Push to Mac`):** Swipe down Quick Settings and tap **Push to Mac** to sync your current clipboard immediately.
+  - **Share Sheet (`Send to Klip`):** Select text or a link in any app → **Share** → **Send to Klip**.
+  - **In-App Capture:** Opening Klip automatically captures your current clipboard, or tap `+` to paste & sync.
 - **Optional Automatic Background Capture (One-Line ADB):**
-  Grant `READ_LOGS` once from your Mac (no root required):
   ```bash
   adb shell pm grant dev.klip.android android.permission.READ_LOGS
   ```
-  Klip will detect clipboard write events in the background and push them to your Mac automatically.
+
+### 4. Static / Tailscale IP Override
+If your Wi-Fi or mobile hotspot blocks UDP broadcast (`5051`), open **Devices** in Klip and enter your peer's LAN or Tailscale IP (e.g. `100.64.0.12` or `192.168.1.42:5050`) in **Static / Tailscale IP override**.
 
 ---
 
-## Static / Tailscale IP Override (Hotspots & Isolated Networks)
+## Building from Source & Publishing Releases
 
-Some networks (such as mobile hotspots with AP isolation, corporate Wi-Fi, or Tailscale mesh VPNs) block UDP broadcast on port `5051`.
+<details>
+<summary><strong>macOS (Swift Package Manager + App Bundle)</strong></summary>
 
-1. Find your peer's Tailscale IP (e.g., `100.64.0.12`) or LAN IP.
-2. Open **Devices** in Klip (or **Settings** on macOS) and enter the peer IP in **Static / Tailscale IP override** (port defaults to `5050`, or specify `ip:port`).
-3. Klip will connect directly to `http://<ip>:5050` for SSE streaming and clip pushes without needing UDP discovery.
+```bash
+# Build release binary and package mac/build/Klip.app
+cd mac
+./scripts/build-app.sh
 
----
+# Run unit tests
+DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift test
+```
 
-## v1.0.0 Quick-Start & Troubleshooting
+</details>
 
-### Quick-Start
-1. **macOS:** Run `cd mac && ./scripts/build-app.sh`, move `mac/build/Klip.app` to `/Applications`, launch it (it runs in the menu bar with no Dock icon), and optionally enable **Launch at login** in **Settings**.
-2. **Android:** Run `cd android && ./gradlew assembleDebug`, install `app-debug.apk` on your Galaxy S24 Ultra, and allow notifications so the foreground sync service stays active.
-3. **Pair:** Set the same **Shared Auth Token (`X-Klip-Token`)** on both devices.
+<details>
+<summary><strong>Android (Gradle Kotlin DSL + Jetpack Compose)</strong></summary>
 
-### Troubleshooting
-- **macOS Local Network Permission:** On first launch on macOS Sequoia/Sonoma, allow Klip when prompted for *"find and connect to devices on your local network"* (or enable it under **System Settings → Privacy & Security → Local Network**).
-- **Galaxy S24 Ultra Background Sync:** To prevent One UI from sleeping `KlipSyncService`, set Klip's battery usage to **Unrestricted** (**Settings → Apps → Klip → Battery → Unrestricted**).
-- **Devices Not Discovering Each Other:** Verify both devices use the same `X-Klip-Token` and are on the same Wi-Fi/hotspot without client isolation—or enter the Mac/Phone IP in **Static / Tailscale IP override**.
+Requires JDK 17/21 and Android SDK 35:
 
----
+```bash
+cd android
+./gradlew testDebugUnitTest assembleDebug
 
-## GitHub Releases & In-App Auto-Update
+# Install onto connected device
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
 
-Both apps check `https://api.github.com/repos/iqbalhasanshanto-dev/klip/releases/latest` at most once every 12 hours (plus a manual **Check for updates** button in **Settings**) and let you **Update** or **Skip this version**.
+</details>
 
-### Triggering a Release
+<details>
+<summary><strong>Publishing a GitHub Release & Optional Android Signing Secrets</strong></summary>
+
 Push a semver tag to trigger [.github/workflows/release.yml](.github/workflows/release.yml), which builds `Klip-android.apk` and `Klip-macOS.zip` and attaches both to the GitHub Release:
+
 ```bash
 git tag v1.0.1 && git push --tags
 ```
 
-### Optional Android Release Signing Secrets
-For seamless in-place APK updates on Android (matching signatures across releases), configure these repository secrets under **GitHub → Settings → Secrets and variables → Actions**:
+For seamless in-place APK updates on Android (matching signatures across releases), add these repository secrets under **GitHub → Settings → Secrets and variables → Actions**:
 - `KEYSTORE_BASE64`: Base64-encoded `.jks` / `.keystore` file (`base64 -i release.keystore | pbcopy`)
 - `KEYSTORE_PASSWORD`: Keystore password
 - `KEY_ALIAS`: Signing key alias
 - `KEY_PASSWORD`: Signing key password
 
 If these secrets are omitted, the workflow automatically falls back to building a debug-signed `Klip-android.apk`.
+
+</details>
+
+---
+
+## Repository Structure
+
+```text
+klip/
+├── .github/workflows/
+│   └── release.yml       # CI/CD workflow for Klip-android.apk & Klip-macOS.zip
+├── mac/                  # Native Swift/SwiftUI macOS menu bar app (LSUIElement = true)
+│   └── scripts/
+│       └── build-app.sh  # Builds release binary & packages mac/build/Klip.app
+├── android/              # Native Kotlin/Jetpack Compose Android app (SDK 33–35)
+├── docs/
+│   └── protocol.md       # Shared sync protocol & architecture spec (v1)
+├── design/               # UI reference exports (macOS & S24 Ultra) + Klip.svg
+├── LICENSE               # MIT License
+└── README.md
+```
 
 ---
 
