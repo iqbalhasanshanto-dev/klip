@@ -26,6 +26,10 @@ object ClipboardFilter {
         if (resolvedType != null && resolvedType.startsWith("image/")) {
             return uri
         }
+        val uriStr = uri.toString().lowercase()
+        if (uriStr.contains("screenshot") || uriStr.contains("/images/")) {
+            return uri
+        }
         return null
     }
 

@@ -79,7 +79,7 @@ class MainActivity : ComponentActivity() {
             pendingTilePush = false
             Toast.makeText(
                 this,
-                if (captured) "Clipboard pushed to Mac" else "No new text on clipboard",
+                if (captured) "Clipboard pushed to Mac" else "No text or image on clipboard",
                 Toast.LENGTH_SHORT,
             ).show()
             moveTaskToBack(true)

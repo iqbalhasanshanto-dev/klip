@@ -237,23 +237,43 @@ class ClipboardMonitor(
 
     private fun encodeCompressedImageBase64(uri: Uri): String? {
         return try {
-            val bitmap = context.contentResolver.openInputStream(uri)?.use { stream ->
+            val decoded = context.contentResolver.openInputStream(uri)?.use { stream ->
                 BitmapFactory.decodeStream(stream)
             } ?: return null
 
+            val bitmap = downscaleIfNeeded(decoded, MAX_IMAGE_DIMENSION)
             val out = ByteArrayOutputStream()
             bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
             var bytes = out.toByteArray()
-            if (bytes.size > 4_500_000) {
-                out.reset()
-                bitmap.compress(Bitmap.CompressFormat.JPEG, 82, out)
-                bytes = out.toByteArray()
+            if (bytes.size > MAX_IMAGE_BYTES) {
+                var quality = 85
+                while (quality >= 50) {
+                    out.reset()
+                    bitmap.compress(Bitmap.CompressFormat.JPEG, quality, out)
+                    bytes = out.toByteArray()
+                    if (bytes.size <= MAX_IMAGE_BYTES) break
+                    quality -= 15
+                }
             }
+            if (bitmap !== decoded) {
+                bitmap.recycle()
+            }
+            decoded.recycle()
             if (bytes.size > MAX_IMAGE_BYTES) return null
             Base64.encodeToString(bytes, Base64.NO_WRAP)
         } catch (_: Exception) {
             null
         }
+    }
+
+    private fun downscaleIfNeeded(src: Bitmap, maxDim: Int): Bitmap {
+        val w = src.width
+        val h = src.height
+        if (w <= maxDim && h <= maxDim) return src
+        val ratio = minOf(maxDim.toFloat() / w.toFloat(), maxDim.toFloat() / h.toFloat())
+        val newW = (w * ratio).toInt().coerceAtLeast(1)
+        val newH = (h * ratio).toInt().coerceAtLeast(1)
+        return Bitmap.createScaledBitmap(src, newW, newH, true)
     }
 
     private fun startLogcatWatcherIfPermitted() {
@@ -266,18 +286,18 @@ class ClipboardMonitor(
                         "logcat",
                         "-T", "1",
                         "-v", "brief",
-                        "ClipboardService:D",
-                        "SemClipboard:D",
-                        "*:S",
                     ).redirectErrorStream(true).start()
 
                     val reader = BufferedReader(InputStreamReader(process.inputStream))
                     while (isActive) {
                         val line = reader.readLine() ?: break
-                        if (line.contains("setPrimaryClip", ignoreCase = true) ||
-                            line.contains("SemClipboard", ignoreCase = true)
+                        if (line.contains("ClipboardService", ignoreCase = true) ||
+                            line.contains("SemClipboard", ignoreCase = true) ||
+                            line.contains("ClipboardEx", ignoreCase = true) ||
+                            line.contains("onPrimaryClipChanged", ignoreCase = true) ||
+                            line.contains("setPrimaryClip", ignoreCase = true)
                         ) {
-                            delay(120L)
+                            delay(150L)
                             captureCurrentClipboard()
                         }
                     }
@@ -291,6 +311,7 @@ class ClipboardMonitor(
     }
 
     companion object {
-        private const val MAX_IMAGE_BYTES = 5 * 1024 * 1024
+        private const val MAX_IMAGE_BYTES = 2 * 1024 * 1024
+        private const val MAX_IMAGE_DIMENSION = 1600
     }
 }

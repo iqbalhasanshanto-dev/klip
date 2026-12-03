@@ -97,6 +97,7 @@ public struct MainWindowView: View {
                         .foregroundStyle(KlipTheme.textMuted)
                 }
             }
+            .padding(.horizontal, 10)
             .padding(.top, 16)
 
             VStack(spacing: 4) {
@@ -142,6 +143,7 @@ public struct MainWindowView: View {
                     )
                 }
             }
+            .padding(.horizontal, 10)
 
             Spacer()
 
@@ -235,6 +237,7 @@ public struct MainWindowView: View {
         HStack(spacing: 10) {
             Image(systemName: icon)
                 .font(.system(size: 13))
+                .frame(width: 18, alignment: .center)
                 .foregroundStyle(KlipTheme.textSecondary)
             VStack(alignment: .leading, spacing: 1) {
                 Text(name)
@@ -422,7 +425,9 @@ public struct MainWindowView: View {
                         Image(nsImage: nsImage)
                             .resizable()
                             .aspectRatio(contentMode: .fill)
-                            .frame(maxWidth: .infinity, maxHeight: 74)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 68)
+                            .clipped()
                             .clipShape(RoundedRectangle(cornerRadius: 8))
                     } else {
                         VStack(alignment: .leading, spacing: 4) {

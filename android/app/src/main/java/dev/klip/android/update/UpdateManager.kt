@@ -2,7 +2,7 @@ package dev.klip.android.update
 
 import android.content.Context
 import android.content.Intent
-import androidx.core.content.FileProvider
+import android.net.Uri
 import dev.klip.android.BuildConfig
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -11,8 +11,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import org.json.JSONObject
-import java.io.File
-import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -189,75 +187,13 @@ class UpdateManager(
 
     fun downloadAndInstallUpdate() {
         val release = _availableRelease.value ?: return
-        if (_downloadProgress.value != null) return
-
-        if (!release.downloadUrl.endsWith(".apk", ignoreCase = true)) {
-            val browserIntent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(release.htmlUrl)).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            context.startActivity(browserIntent)
-            return
+        val targetUrl = release.downloadUrl.ifBlank { release.htmlUrl }
+        val browserIntent = Intent(Intent.ACTION_VIEW, Uri.parse(targetUrl)).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-
-        _downloadProgress.value = 0f
-        _statusMessage.value = "Downloading Klip v${release.version}..."
-
-        scope.launch(Dispatchers.IO) {
-            var conn: HttpURLConnection? = null
-            try {
-                val updatesDir = File(context.cacheDir, "updates").apply { mkdirs() }
-                val apkFile = File(updatesDir, "Klip-android.apk")
-                if (apkFile.exists()) apkFile.delete()
-
-                conn = (URL(release.downloadUrl).openConnection() as HttpURLConnection).apply {
-                    instanceFollowRedirects = true
-                    connectTimeout = 10_000
-                    readTimeout = 20_000
-                    setRequestProperty("User-Agent", "Klip-Android/$currentVersion")
-                }
-                if (conn.responseCode !in 200..299) {
-                    _statusMessage.value = "Download failed (HTTP ${conn.responseCode})."
-                    return@launch
-                }
-
-                val totalBytes = conn.contentLengthLong
-                var downloaded = 0L
-                val buffer = ByteArray(16 * 1024)
-
-                conn.inputStream.use { input ->
-                    FileOutputStream(apkFile).use { output ->
-                        while (true) {
-                            val read = input.read(buffer)
-                            if (read <= 0) break
-                            output.write(buffer, 0, read)
-                            downloaded += read
-                            if (totalBytes > 0) {
-                                _downloadProgress.value = (downloaded.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f)
-                            }
-                        }
-                        output.flush()
-                    }
-                }
-
-                val uri = FileProvider.getUriForFile(
-                    context,
-                    "${BuildConfig.APPLICATION_ID}.fileprovider",
-                    apkFile,
-                )
-                val installIntent = Intent(Intent.ACTION_VIEW).apply {
-                    setDataAndType(uri, "application/vnd.android.package-archive")
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-                _availableRelease.value = null
-                _statusMessage.value = "Launching installer for v${release.version}..."
-                context.startActivity(installIntent)
-            } catch (e: Exception) {
-                _statusMessage.value = "Install failed: ${e.message ?: "error"}"
-            } finally {
-                conn?.disconnect()
-                _downloadProgress.value = null
-            }
-        }
+        _availableRelease.value = null
+        _statusMessage.value = "Opening download for v${release.version}..."
+        context.startActivity(browserIntent)
     }
 
     companion object {
