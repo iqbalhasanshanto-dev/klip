@@ -40,14 +40,12 @@ import dev.klip.android.ui.theme.KlipColors
 fun SettingsScreen(
     settings: KlipSettings,
     hasReadLogsPermission: Boolean,
-    isAccessibilityEnabled: Boolean,
     currentVersion: String,
     isCheckingUpdates: Boolean,
     updateStatusMessage: String?,
     onCheckForUpdates: () -> Unit,
     onToggleAutoSync: (Boolean) -> Unit,
     onToggleSyncImages: (Boolean) -> Unit,
-    onOpenAccessibilitySettings: () -> Unit,
     onSaveTokenAndName: (token: String, deviceName: String) -> Unit,
     onCopyAdbCommand: (String) -> Unit,
     onClearHistory: () -> Unit,
@@ -296,39 +294,19 @@ fun SettingsScreen(
                         fontSize = 16.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
-                    val modeBadge = when {
-                        isAccessibilityEnabled -> "Auto-capture active"
-                        hasReadLogsPermission -> "READ_LOGS granted"
-                        else -> "Zero-ADB setup"
-                    }
                     Text(
-                        text = modeBadge,
-                        color = if (isAccessibilityEnabled || hasReadLogsPermission) KlipColors.Mint else KlipColors.TextSecondary,
+                        text = if (hasReadLogsPermission) "READ_LOGS granted" else "Zero-ADB mode",
+                        color = if (hasReadLogsPermission) KlipColors.Mint else KlipColors.TextSecondary,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
                 }
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = "Enable Klip Auto-Capture in Accessibility Settings for zero-ADB background Phone → Mac sync (window content reading is disabled), or use the Quick Settings Tile / Share Sheet:",
+                    text = "Android restricts background clipboard reads. Use the \"Push to Mac\" Quick Settings Tile or \"Send to Klip\" in the Share Sheet anytime—or run this one-line ADB command once for automatic background capture:",
                     color = KlipColors.TextSecondary,
                     fontSize = 13.sp,
                 )
-                Spacer(modifier = Modifier.height(10.dp))
-                Button(
-                    onClick = onOpenAccessibilitySettings,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = KlipColors.Mint,
-                        contentColor = KlipColors.TextOnMint,
-                    ),
-                ) {
-                    Text(
-                        if (isAccessibilityEnabled) "Accessibility Settings (Enabled)" else "Enable in Accessibility Settings",
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
                 Spacer(modifier = Modifier.height(10.dp))
                 Surface(
                     modifier = Modifier.fillMaxWidth(),

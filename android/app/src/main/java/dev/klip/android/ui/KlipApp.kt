@@ -1,7 +1,5 @@
 package dev.klip.android.ui
 
-import android.content.Intent
-import android.provider.Settings
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -33,7 +31,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,12 +41,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.klip.android.KlipApplication
-import dev.klip.android.service.KlipAccessibilityService
 import dev.klip.android.ui.theme.KlipColors
 import dev.klip.android.update.AndroidReleaseInfo
 import kotlinx.coroutines.launch
@@ -77,17 +70,6 @@ fun KlipApp(
 
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    var isAccessibilityEnabled by remember { mutableStateOf(KlipAccessibilityService.isEnabled(app)) }
-    val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                isAccessibilityEnabled = KlipAccessibilityService.isEnabled(app)
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
 
     fun showToastMessage(msg: String) {
         scope.launch {
@@ -170,7 +152,6 @@ fun KlipApp(
                 KlipTab.SETTINGS -> SettingsScreen(
                     settings = settings,
                     hasReadLogsPermission = app.clipboardMonitor.hasReadLogsPermission(),
-                    isAccessibilityEnabled = isAccessibilityEnabled,
                     currentVersion = app.updateManager.currentVersion,
                     isCheckingUpdates = isCheckingUpdates,
                     updateStatusMessage = updateStatusMessage,
@@ -180,12 +161,6 @@ fun KlipApp(
                     },
                     onToggleSyncImages = { enabled ->
                         app.preferences.updateSyncImagesEnabled(enabled)
-                    },
-                    onOpenAccessibilitySettings = {
-                        val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).apply {
-                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        }
-                        app.startActivity(intent)
                     },
                     onSaveTokenAndName = { token, name ->
                         app.preferences.updateSharedToken(token)

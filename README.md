@@ -20,6 +20,7 @@
 | Version | macOS (Apple Silicon) | Android (APK) | Release Notes |
 | :--- | :--- | :--- | :--- |
 | **Latest** | [Klip-macOS.zip](https://github.com/iqbalhasanshanto-dev/klip/releases/latest/download/Klip-macOS.zip) | [Klip-android.apk](https://github.com/iqbalhasanshanto-dev/klip/releases/latest/download/Klip-android.apk) | Always points to the newest GitHub Release |
+| **v1.0.5** | [Klip-macOS.zip](https://github.com/iqbalhasanshanto-dev/klip/releases/download/v1.0.5/Klip-macOS.zip) | [Klip-android.apk](https://github.com/iqbalhasanshanto-dev/klip/releases/download/v1.0.5/Klip-android.apk) | Remove Accessibility service for Play Protect compatibility |
 | **v1.0.4** | [Klip-macOS.zip](https://github.com/iqbalhasanshanto-dev/klip/releases/download/v1.0.4/Klip-macOS.zip) | [Klip-android.apk](https://github.com/iqbalhasanshanto-dev/klip/releases/download/v1.0.4/Klip-android.apk) | Image/screenshot sync, zero-ADB auto-capture, adaptive icon & UI polish |
 | **v1.0.3** | [Klip-macOS.zip](https://github.com/iqbalhasanshanto-dev/klip/releases/download/v1.0.3/Klip-macOS.zip) | [Klip-android.apk](https://github.com/iqbalhasanshanto-dev/klip/releases/download/v1.0.3/Klip-android.apk) | Signed release APK, self-replacing macOS updater, version display & Clear all button |
 | **v1.0.2** | [Klip-macOS.zip](https://github.com/iqbalhasanshanto-dev/klip/releases/download/v1.0.2/Klip-macOS.zip) | [Klip-android.apk](https://github.com/iqbalhasanshanto-dev/klip/releases/download/v1.0.2/Klip-android.apk) | Klip geometric brand icons, in-app logos & pairing token clarity |
@@ -92,7 +93,7 @@ If your Wi-Fi or mobile hotspot blocks UDP broadcast (`5051`), open **Devices** 
 <summary><strong>macOS (Swift Package Manager + App Bundle)</strong></summary>
 
 ```bash
-# Build release binary and package mac/build/Klip.app
+# Build release binary and package mac/.build/dist/Klip.app
 cd mac
 ./scripts/build-app.sh
 
@@ -146,7 +147,7 @@ klip/
 │   └── release.yml       # CI/CD workflow for Klip-android.apk & Klip-macOS.zip
 ├── mac/                  # Native Swift/SwiftUI macOS menu bar app (LSUIElement = true)
 │   └── scripts/
-│       └── build-app.sh  # Builds release binary & packages mac/build/Klip.app
+│       └── build-app.sh  # Builds release binary & packages mac/.build/dist/Klip.app
 ├── android/              # Native Kotlin/Jetpack Compose Android app (SDK 33–35)
 ├── docs/
 │   └── protocol.md       # Shared sync protocol & architecture spec (v1)
