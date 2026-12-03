@@ -20,8 +20,9 @@
 | Version | macOS (Apple Silicon) | Android (APK) | Release Notes |
 | :--- | :--- | :--- | :--- |
 | **Latest** | [Klip-macOS.zip](https://github.com/iqbalhasanshanto-dev/klip/releases/latest/download/Klip-macOS.zip) | [Klip-android.apk](https://github.com/iqbalhasanshanto-dev/klip/releases/latest/download/Klip-android.apk) | Always points to the newest GitHub Release |
+| **v1.0.3** | [Klip-macOS.zip](https://github.com/iqbalhasanshanto-dev/klip/releases/download/v1.0.3/Klip-macOS.zip) | [Klip-android.apk](https://github.com/iqbalhasanshanto-dev/klip/releases/download/v1.0.3/Klip-android.apk) | Signed release APK, self-replacing macOS updater, version display & Clear all button |
+| **v1.0.2** | [Klip-macOS.zip](https://github.com/iqbalhasanshanto-dev/klip/releases/download/v1.0.2/Klip-macOS.zip) | [Klip-android.apk](https://github.com/iqbalhasanshanto-dev/klip/releases/download/v1.0.2/Klip-android.apk) | Klip geometric brand icons, in-app logos & pairing token clarity |
 | **v1.0.1** | [Klip-macOS.zip](https://github.com/iqbalhasanshanto-dev/klip/releases/download/v1.0.1/Klip-macOS.zip) | [Klip-android.apk](https://github.com/iqbalhasanshanto-dev/klip/releases/download/v1.0.1/Klip-android.apk) | GitHub Releases CI/CD + in-app Update / Skip auto-updater |
-| **v1.0.0** | [Klip-macOS.zip](https://github.com/iqbalhasanshanto-dev/klip/releases/download/v1.0.0/Klip-macOS.zip) | [Klip-android.apk](https://github.com/iqbalhasanshanto-dev/klip/releases/download/v1.0.0/Klip-android.apk) | Initial release |
 
 > [!NOTE]
 > When tagging a new `v*.*.*` release, add a row above so direct download links stay up to date.
