@@ -12,8 +12,8 @@ android {
         applicationId = "dev.klip.android"
         minSdk = 33
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = (project.findProperty("klip.versionCode") as String?)?.toIntOrNull() ?: 2
+        versionName = (project.findProperty("klip.versionName") as String?) ?: "1.0.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

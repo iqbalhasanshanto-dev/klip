@@ -27,6 +27,14 @@ mkdir -p "$MACOS_DIR" "$RESOURCES_DIR"
 cp "$BIN_PATH" "$MACOS_DIR/Klip"
 chmod +x "$MACOS_DIR/Klip"
 cp "$ROOT_DIR/Sources/Klip/Info.plist" "$CONTENTS_DIR/Info.plist"
+
+VERSION="${1:-${KLIP_VERSION:-}}"
+if [[ -n "$VERSION" ]]; then
+  /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" "$CONTENTS_DIR/Info.plist"
+fi
+if [[ -n "${KLIP_BUILD:-}" ]]; then
+  /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $KLIP_BUILD" "$CONTENTS_DIR/Info.plist"
+fi
 if [[ -f "$ROOT_DIR/Resources/AppIcon.icns" ]]; then
   cp "$ROOT_DIR/Resources/AppIcon.icns" "$RESOURCES_DIR/AppIcon.icns"
 fi

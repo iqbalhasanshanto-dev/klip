@@ -170,7 +170,12 @@ public struct MainWindowView: View {
             ) {
                 selectedSection = .settings
             }
-            .padding(.bottom, 12)
+
+            Text("Klip v\(coordinator.updateManager.currentVersion)")
+                .font(.system(size: 11))
+                .foregroundStyle(KlipTheme.textMuted)
+                .padding(.horizontal, 10)
+                .padding(.bottom, 12)
         }
         .padding(.horizontal, 14)
         .frame(width: 220)
@@ -337,6 +342,19 @@ public struct MainWindowView: View {
                         .buttonStyle(.plain)
                     }
                     Spacer()
+                    if !coordinator.historyStore.entries.isEmpty {
+                        Button("Clear all") {
+                            coordinator.historyStore.clearAll()
+                            selectedEntryId = nil
+                        }
+                        .buttonStyle(.plain)
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(KlipTheme.textSecondary)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(KlipTheme.card)
+                        .clipShape(RoundedRectangle(cornerRadius: 6))
+                    }
                     Text("Newest first")
                         .font(.system(size: 11))
                         .foregroundStyle(KlipTheme.textMuted)

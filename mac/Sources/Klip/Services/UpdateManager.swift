@@ -143,34 +143,63 @@ public final class UpdateManager {
                 return
             }
 
-            let downloadsDir = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first!
-            let zipDest = downloadsDir.appendingPathComponent("Klip-macOS.zip")
-            try? FileManager.default.removeItem(at: zipDest)
-            try FileManager.default.moveItem(at: tempURL, to: zipDest)
+            let updateDir = URL(fileURLWithPath: "/tmp/klip-update", isDirectory: true)
+            let fm = FileManager.default
+            try? fm.removeItem(at: updateDir)
+            try fm.createDirectory(at: updateDir, withIntermediateDirectories: true)
 
-            // Unzip using ditto to preserve macOS bundle structure & signature
-            let extractDir = downloadsDir.appendingPathComponent("Klip-v\(release.version)", isDirectory: true)
-            try? FileManager.default.removeItem(at: extractDir)
-            try FileManager.default.createDirectory(at: extractDir, withIntermediateDirectories: true)
+            let zipDest = updateDir.appendingPathComponent("Klip-macOS.zip")
+            try fm.moveItem(at: tempURL, to: zipDest)
 
-            let process = Process()
-            process.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
-            process.arguments = ["-xk", zipDest.path, extractDir.path]
-            try process.run()
-            process.waitUntilExit()
+            let extractDir = updateDir.appendingPathComponent("extracted", isDirectory: true)
+            try fm.createDirectory(at: extractDir, withIntermediateDirectories: true)
+
+            let unzipProcess = Process()
+            unzipProcess.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
+            unzipProcess.arguments = ["-xk", zipDest.path, extractDir.path]
+            try unzipProcess.run()
+            unzipProcess.waitUntilExit()
 
             let extractedApp = extractDir.appendingPathComponent("Klip.app")
-            if process.terminationStatus == 0 && FileManager.default.fileExists(atPath: extractedApp.path) {
-                NSWorkspace.shared.activateFileViewerSelecting([extractedApp])
-                statusMessage = "Downloaded & extracted Klip v\(release.version) in Downloads."
-            } else {
-                NSWorkspace.shared.activateFileViewerSelecting([zipDest])
-                statusMessage = "Downloaded Klip-macOS.zip to Downloads."
+            guard unzipProcess.terminationStatus == 0, fm.fileExists(atPath: extractedApp.path) else {
+                statusMessage = "Failed to extract update archive."
+                return
             }
+
+            let targetAppPath: String
+            if Bundle.main.bundleURL.pathExtension == "app" {
+                targetAppPath = Bundle.main.bundleURL.path
+            } else {
+                targetAppPath = "/Applications/Klip.app"
+            }
+
+            let escapedSrc = shellEscape(extractedApp.path)
+            let escapedDst = shellEscape(targetAppPath)
+            let script = """
+            sleep 1
+            rm -rf \(escapedDst)
+            ditto \(escapedSrc) \(escapedDst)
+            xattr -cr \(escapedDst)
+            open \(escapedDst)
+            """
+
+            let updater = Process()
+            updater.executableURL = URL(fileURLWithPath: "/bin/sh")
+            updater.arguments = ["-c", script]
+            updater.standardOutput = FileHandle.nullDevice
+            updater.standardError = FileHandle.nullDevice
+            try updater.run()
+
             availableRelease = nil
+            statusMessage = "Installing v\(release.version)..."
+            NSApplication.shared.terminate(nil)
         } catch {
-            statusMessage = "Download failed: \(error.localizedDescription)"
+            statusMessage = "Update failed: \(error.localizedDescription)"
         }
+    }
+
+    private func shellEscape(_ path: String) -> String {
+        "'" + path.replacingOccurrences(of: "'", with: "'\\''") + "'"
     }
 
     public nonisolated static func normalizeVersion(_ raw: String) -> String {
