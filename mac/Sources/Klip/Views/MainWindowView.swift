@@ -85,14 +85,7 @@ public struct MainWindowView: View {
     private var sidebarView: some View {
         VStack(alignment: .leading, spacing: 18) {
             HStack(spacing: 10) {
-                RoundedRectangle(cornerRadius: 8)
-                    .fill(KlipTheme.textPrimary)
-                    .frame(width: 28, height: 28)
-                    .overlay(
-                        Image(systemName: "doc.on.clipboard.fill")
-                            .font(.system(size: 14, weight: .bold))
-                            .foregroundStyle(KlipTheme.canvas)
-                    )
+                klipLogoBadge
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Klip")
                         .font(.system(size: 17, weight: .bold))
@@ -182,6 +175,28 @@ public struct MainWindowView: View {
         .padding(.horizontal, 14)
         .frame(width: 220)
         .background(KlipTheme.sidebar)
+    }
+
+    @ViewBuilder
+    private var klipLogoBadge: some View {
+        if let url = Bundle.main.url(forResource: "KlipMark", withExtension: "png")
+            ?? Bundle.module.url(forResource: "KlipMark", withExtension: "png"),
+           let nsImage = NSImage(contentsOf: url) {
+            Image(nsImage: nsImage)
+                .resizable()
+                .interpolation(.high)
+                .frame(width: 30, height: 30)
+                .clipShape(RoundedRectangle(cornerRadius: 8))
+        } else {
+            RoundedRectangle(cornerRadius: 8)
+                .fill(Color.black)
+                .frame(width: 30, height: 30)
+                .overlay(
+                    Text("K")
+                        .font(.system(size: 16, weight: .heavy))
+                        .foregroundStyle(.white)
+                )
+        }
     }
 
     private func sidebarRow(title: String, icon: String, badge: String?, isSelected: Bool, action: @escaping () -> Void) -> some View {
@@ -532,6 +547,31 @@ public struct MainWindowView: View {
                         )
                     }
                 }
+
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Pairing Token (X-Klip-Token)")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(KlipTheme.textPrimary)
+                            Text("Both your Mac and Galaxy must use the same 6-digit code or token in Settings.")
+                                .font(.system(size: 12))
+                                .foregroundStyle(KlipTheme.textSecondary)
+                        }
+                        Spacer()
+                        Text(coordinator.settings.sharedToken)
+                            .font(.system(size: 15, weight: .bold, design: .monospaced))
+                            .foregroundStyle(KlipTheme.mint)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 6)
+                            .background(KlipTheme.mintSubtle)
+                            .clipShape(RoundedRectangle(cornerRadius: 8))
+                    }
+                }
+                .padding(16)
+                .background(KlipTheme.card)
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+                .overlay(RoundedRectangle(cornerRadius: 12).stroke(KlipTheme.border, lineWidth: 1))
 
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Optional Static / Tailscale IP Override")

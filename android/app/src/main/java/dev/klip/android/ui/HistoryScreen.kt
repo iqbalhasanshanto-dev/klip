@@ -49,10 +49,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.klip.android.R
 import dev.klip.android.protocol.ClipEntry
 import dev.klip.android.protocol.ClipKind
 import dev.klip.android.ui.theme.KlipColors
@@ -107,19 +109,20 @@ fun HistoryScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(RoundedCornerShape(9.dp))
-                        .background(KlipColors.TextPrimary),
-                    contentAlignment = Alignment.Center,
+                Surface(
+                    modifier = Modifier.size(34.dp),
+                    color = Color.Black,
+                    shape = RoundedCornerShape(9.dp),
+                    border = BorderStroke(1.dp, KlipColors.BorderSubtle),
                 ) {
-                    Text(
-                        text = "K",
-                        color = KlipColors.Background,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 20.sp,
-                    )
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_klip_logo),
+                            contentDescription = "Klip logo",
+                            tint = Color.Unspecified,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
                 }
                 Spacer(modifier = Modifier.width(12.dp))
                 Text(

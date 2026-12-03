@@ -13,7 +13,10 @@ let package = Package(
         .executableTarget(
             name: "Klip",
             path: "Sources/Klip",
-            exclude: ["Info.plist"]
+            exclude: ["Info.plist"],
+            resources: [
+                .copy("KlipMark.png")
+            ]
         ),
         .testTarget(
             name: "KlipTests",

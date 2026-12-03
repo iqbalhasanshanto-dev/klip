@@ -30,6 +30,13 @@ cp "$ROOT_DIR/Sources/Klip/Info.plist" "$CONTENTS_DIR/Info.plist"
 if [[ -f "$ROOT_DIR/Resources/AppIcon.icns" ]]; then
   cp "$ROOT_DIR/Resources/AppIcon.icns" "$RESOURCES_DIR/AppIcon.icns"
 fi
+if [[ -f "$ROOT_DIR/Sources/Klip/KlipMark.png" ]]; then
+  cp "$ROOT_DIR/Sources/Klip/KlipMark.png" "$RESOURCES_DIR/KlipMark.png"
+fi
+if [[ -d "$BIN_DIR/Klip_Klip.bundle" ]]; then
+  rm -rf "$RESOURCES_DIR/Klip_Klip.bundle"
+  cp -R "$BIN_DIR/Klip_Klip.bundle" "$RESOURCES_DIR/Klip_Klip.bundle"
+fi
 
 # Ad-hoc sign so macOS Gatekeeper / local network permissions behave cleanly
 if command -v codesign >/dev/null 2>&1; then

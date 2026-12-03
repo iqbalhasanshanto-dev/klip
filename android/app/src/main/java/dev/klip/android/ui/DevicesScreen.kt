@@ -115,6 +115,53 @@ fun DevicesScreen(
 
         Spacer(modifier = Modifier.height(14.dp))
 
+        // Pairing Token Hint Card
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = KlipColors.SurfaceCard,
+            shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(1.dp, KlipColors.BorderSubtle),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Pairing Token (X-Klip-Token)",
+                        color = KlipColors.TextPrimary,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = "Enter the same code/token on your Mac in Settings to pair.",
+                        color = KlipColors.TextSecondary,
+                        fontSize = 12.sp,
+                    )
+                }
+                Spacer(modifier = Modifier.width(10.dp))
+                Surface(
+                    color = KlipColors.SurfaceSelected,
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, KlipColors.BorderMint),
+                ) {
+                    Text(
+                        text = settings.sharedToken,
+                        color = KlipColors.Mint,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(14.dp))
+
         // This Device Card
         DeviceCard(
             name = settings.deviceName,

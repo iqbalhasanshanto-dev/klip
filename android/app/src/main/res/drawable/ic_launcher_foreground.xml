@@ -3,7 +3,12 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- Top-left K stem, upper arm, and diagonal leg -->
     <path
-        android:fillColor="#A9E9CC"
-        android:pathData="M32,28h10v22l20,-22h13L53,51l23,29H63L47,59l-5,5.5V80H32V28z" />
+        android:fillColor="#FFFFFF"
+        android:pathData="M28,28h9v20l18,-20h11L45,51l26,28h-10L41,58l-4,4.5V64l-9,10V28z" />
+    <!-- Bottom-left foot + right vertical chevron -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M28,80l17,-16l4,4L38,80H28zM71,80V50L61,61l-6,-6L80,28v52H71z" />
 </vector>
