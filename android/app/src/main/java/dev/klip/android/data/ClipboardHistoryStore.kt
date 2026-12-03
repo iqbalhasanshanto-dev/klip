@@ -69,8 +69,11 @@ class ClipboardHistoryStore(
         createdAt: Long = System.currentTimeMillis(),
         id: String = UUID.randomUUID().toString(),
         nowMs: Long = System.currentTimeMillis(),
+        contentType: String = "text",
+        imageBase64: String? = null,
     ): UpsertResult {
-        if (text.isBlank()) {
+        val isImage = contentType == "image" && !imageBase64.isNullOrBlank()
+        if (!isImage && text.isBlank()) {
             return UpsertResult(entry = null, deduplicated = false)
         }
         if ((nowMs - createdAt) > RETENTION_MS) {
@@ -78,7 +81,11 @@ class ClipboardHistoryStore(
             return UpsertResult(entry = null, deduplicated = false, expired = true)
         }
 
-        val hash = CryptoAuth.sha256Hex(text)
+        val hash = if (isImage && imageBase64 != null) {
+            CryptoAuth.sha256Hex(imageBase64)
+        } else {
+            CryptoAuth.sha256Hex(text)
+        }
         synchronized(lock) {
             entriesList.removeAll { (nowMs - it.createdAt) > RETENTION_MS }
 
@@ -97,10 +104,12 @@ class ClipboardHistoryStore(
             } else {
                 resultEntry = ClipEntry(
                     id = id,
-                    text = text,
+                    text = if (isImage) text.ifBlank { "Image" } else text,
                     hash = hash,
                     sourceDevice = sourceDevice,
                     createdAt = createdAt,
+                    contentType = if (isImage) "image" else "text",
+                    imageBase64 = if (isImage) imageBase64 else null,
                 )
                 deduplicated = false
             }
@@ -123,6 +132,8 @@ class ClipboardHistoryStore(
             createdAt = nowMs,
             id = entry.id,
             nowMs = nowMs,
+            contentType = entry.contentType,
+            imageBase64 = entry.imageBase64,
         )
         return result.entry ?: entry.copy(sourceDevice = newSourceDevice, createdAt = nowMs)
     }

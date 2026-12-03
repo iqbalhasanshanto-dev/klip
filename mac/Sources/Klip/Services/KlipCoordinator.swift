@@ -21,7 +21,8 @@ public final class KlipCoordinator {
         let historyStore = ClipboardHistoryStore()
         let clipboardMonitor = ClipboardMonitor(
             deviceNameProvider: { settings.deviceName },
-            isCaptureEnabled: { settings.autoSyncEnabled && settings.captureLocalClipboard }
+            isCaptureEnabled: { settings.autoSyncEnabled && settings.captureLocalClipboard },
+            isImageSyncEnabled: { settings.autoSyncEnabled && settings.syncImagesEnabled }
         )
         let discoveryService = UDPDiscoveryService(settings: settings)
         let httpServer = LocalHTTPServer(settings: settings, historyStore: historyStore)
@@ -68,14 +69,16 @@ public final class KlipCoordinator {
     }
 
     public func copyEntryToClipboard(_ entry: ClipEntry) {
-        clipboardMonitor.writeUserSelectedText(entry.text)
+        clipboardMonitor.writeUserSelectedEntry(entry)
         let nowMs = ClipboardHistoryStore.currentEpochMs()
         let bumped = ClipEntry(
             id: entry.id,
             text: entry.text,
             hash: entry.hash,
             sourceDevice: settings.deviceName,
-            createdAt: nowMs
+            createdAt: nowMs,
+            contentType: entry.contentType,
+            imageBase64: entry.imageBase64
         )
         let result = historyStore.upsert(bumped, nowMs: nowMs)
         lastCopiedId = result.entry.id
@@ -146,9 +149,10 @@ public final class KlipCoordinator {
     @discardableResult
     private func handleIncomingRemoteClip(_ entry: ClipEntry) -> Bool {
         guard settings.autoSyncEnabled else { return false }
+        if entry.isImage && !settings.syncImagesEnabled { return false }
         let trimmed = entry.text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return false }
-        guard CryptoAuth.sha256Hex(entry.text) == entry.hash.lowercased() else { return false }
+        guard entry.expectedHash == entry.hash.lowercased() else { return false }
 
         let latestLocalCreatedAt = historyStore.entries.first?.createdAt ?? 0
         let result = historyStore.upsert(entry)
@@ -157,6 +161,10 @@ public final class KlipCoordinator {
             clipboardMonitor.applyRemoteClip(result.entry)
         }
         return result.deduplicated
+    }
+
+    public func removePeer(deviceId: String) {
+        peers.removeAll { $0.deviceId == deviceId }
     }
 
     private func registerOrUpdatePeer(_ peer: PeerDevice) {

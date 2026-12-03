@@ -1,6 +1,9 @@
 package dev.klip.android.ui
 
+import android.graphics.BitmapFactory
+import android.util.Base64
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -24,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.LaptopMac
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.PhoneAndroid
@@ -49,6 +53,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -63,6 +69,7 @@ enum class HistoryFilter(val label: String) {
     ALL("All"),
     TEXT("Text"),
     LINKS("Links"),
+    IMAGES("Images"),
     COLORS("Colors"),
 }
 
@@ -85,6 +92,7 @@ fun HistoryScreen(
                 HistoryFilter.ALL -> true
                 HistoryFilter.TEXT -> entry.kind == ClipKind.TEXT
                 HistoryFilter.LINKS -> entry.kind == ClipKind.LINK
+                HistoryFilter.IMAGES -> entry.kind == ClipKind.IMAGE
                 HistoryFilter.COLORS -> entry.kind == ClipKind.COLOR
             }
             val matchesSearch = searchQuery.isBlank() ||
@@ -341,6 +349,7 @@ private fun ClipCard(
                     val (icon, label) = when (entry.kind) {
                         ClipKind.TEXT -> Icons.Outlined.TextFields to "TEXT"
                         ClipKind.LINK -> Icons.Outlined.Link to "LINK"
+                        ClipKind.IMAGE -> Icons.Outlined.Image to "IMAGE"
                         ClipKind.COLOR -> Icons.Outlined.GridView to "COLOR"
                     }
                     Icon(
@@ -385,30 +394,56 @@ private fun ClipCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = entry.text.trim(),
-                    color = KlipColors.TextPrimary,
-                    fontSize = 15.sp,
-                    lineHeight = 21.sp,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-
-                if (entry.kind == ClipKind.COLOR) {
-                    val parsedColor = remember(entry.text) {
+                if (entry.isImage && !entry.imageBase64.isNullOrBlank()) {
+                    val bitmap = remember(entry.hash) {
                         runCatching {
-                            Color(android.graphics.Color.parseColor(entry.text.trim()))
+                            val bytes = Base64.decode(entry.imageBase64, Base64.DEFAULT)
+                            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
                         }.getOrNull()
                     }
-                    if (parsedColor != null) {
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Box(
+                    if (bitmap != null) {
+                        Image(
+                            bitmap = bitmap,
+                            contentDescription = "Synced image",
+                            contentScale = ContentScale.Crop,
                             modifier = Modifier
-                                .size(38.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(parsedColor),
+                                .fillMaxWidth()
+                                .height(130.dp)
+                                .clip(RoundedCornerShape(10.dp)),
                         )
+                    } else {
+                        Text(
+                            text = "Image",
+                            color = KlipColors.TextPrimary,
+                            fontSize = 15.sp,
+                        )
+                    }
+                } else {
+                    Text(
+                        text = entry.text.trim(),
+                        color = KlipColors.TextPrimary,
+                        fontSize = 15.sp,
+                        lineHeight = 21.sp,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+
+                    if (entry.kind == ClipKind.COLOR) {
+                        val parsedColor = remember(entry.text) {
+                            runCatching {
+                                Color(android.graphics.Color.parseColor(entry.text.trim()))
+                            }.getOrNull()
+                        }
+                        if (parsedColor != null) {
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(parsedColor),
+                            )
+                        }
                     }
                 }
             }

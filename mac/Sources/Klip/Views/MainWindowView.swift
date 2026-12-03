@@ -10,6 +10,7 @@ private enum ClipFilter: String, CaseIterable {
     case all = "All"
     case text = "Text"
     case links = "Links"
+    case images = "Images"
     case colors = "Colors"
 }
 
@@ -34,6 +35,7 @@ public struct MainWindowView: View {
             case .all: return true
             case .text: return entry.kind == .text
             case .links: return entry.kind == .link
+            case .images: return entry.kind == .image
             case .colors: return entry.kind == .color
             }
         }
@@ -190,12 +192,12 @@ public struct MainWindowView: View {
             Image(nsImage: nsImage)
                 .resizable()
                 .interpolation(.high)
-                .frame(width: 30, height: 30)
+                .frame(width: 34, height: 34)
                 .clipShape(RoundedRectangle(cornerRadius: 8))
         } else {
             RoundedRectangle(cornerRadius: 8)
                 .fill(Color.black)
-                .frame(width: 30, height: 30)
+                .frame(width: 34, height: 34)
                 .overlay(
                     Text("K")
                         .font(.system(size: 16, weight: .heavy))
@@ -209,6 +211,7 @@ public struct MainWindowView: View {
             HStack(spacing: 10) {
                 Image(systemName: icon)
                     .font(.system(size: 13))
+                    .frame(width: 18, alignment: .center)
                     .foregroundStyle(isSelected ? KlipTheme.mint : KlipTheme.textSecondary)
                 Text(title)
                     .font(.system(size: 13, weight: isSelected ? .semibold : .regular))
@@ -412,27 +415,38 @@ public struct MainWindowView: View {
                 }
 
                 HStack(alignment: .top, spacing: 10) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(entry.displayTitle)
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(KlipTheme.textPrimary)
-                            .lineLimit(2)
-                            .multilineTextAlignment(.leading)
-
-                        if !entry.displaySubtitle.isEmpty {
-                            Text(entry.displaySubtitle)
-                                .font(.system(size: 11))
-                                .foregroundStyle(KlipTheme.textSecondary)
+                    if entry.isImage,
+                       let b64 = entry.imageBase64,
+                       let imgData = Data(base64Encoded: b64),
+                       let nsImage = NSImage(data: imgData) {
+                        Image(nsImage: nsImage)
+                            .resizable()
+                            .aspectRatio(contentMode: .fill)
+                            .frame(maxWidth: .infinity, maxHeight: 74)
+                            .clipShape(RoundedRectangle(cornerRadius: 8))
+                    } else {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(entry.displayTitle)
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundStyle(KlipTheme.textPrimary)
                                 .lineLimit(2)
                                 .multilineTextAlignment(.leading)
+
+                            if !entry.displaySubtitle.isEmpty {
+                                Text(entry.displaySubtitle)
+                                    .font(.system(size: 11))
+                                    .foregroundStyle(KlipTheme.textSecondary)
+                                    .lineLimit(2)
+                                    .multilineTextAlignment(.leading)
+                            }
                         }
-                    }
-                    Spacer(minLength: 0)
-                    if entry.kind == .color, let swatch = Color(hexString: entry.text) {
-                        RoundedRectangle(cornerRadius: 6)
-                            .fill(swatch)
-                            .frame(width: 32, height: 32)
-                            .overlay(RoundedRectangle(cornerRadius: 6).stroke(KlipTheme.border, lineWidth: 1))
+                        Spacer(minLength: 0)
+                        if entry.kind == .color, let swatch = Color(hexString: entry.text) {
+                            RoundedRectangle(cornerRadius: 6)
+                                .fill(swatch)
+                                .frame(width: 32, height: 32)
+                                .overlay(RoundedRectangle(cornerRadius: 6).stroke(KlipTheme.border, lineWidth: 1))
+                        }
                     }
                 }
 
@@ -467,18 +481,32 @@ public struct MainWindowView: View {
                 .foregroundStyle(KlipTheme.textMuted)
 
             if let entry = selectedEntry {
-                ScrollView {
-                    Text(entry.text)
-                        .font(.system(size: 14, weight: .medium))
-                        .foregroundStyle(KlipTheme.textPrimary)
-                        .textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                if entry.isImage,
+                   let b64 = entry.imageBase64,
+                   let imgData = Data(base64Encoded: b64),
+                   let nsImage = NSImage(data: imgData) {
+                    Image(nsImage: nsImage)
+                        .resizable()
+                        .aspectRatio(contentMode: .fit)
+                        .frame(maxWidth: .infinity, minHeight: 160, maxHeight: 260)
+                        .padding(8)
+                        .background(KlipTheme.card)
+                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                        .overlay(RoundedRectangle(cornerRadius: 12).stroke(KlipTheme.border, lineWidth: 1))
+                } else {
+                    ScrollView {
+                        Text(entry.text)
+                            .font(.system(size: 14, weight: .medium))
+                            .foregroundStyle(KlipTheme.textPrimary)
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .padding(16)
+                    .frame(maxWidth: .infinity, minHeight: 180, maxHeight: 260, alignment: .topLeading)
+                    .background(KlipTheme.card)
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(KlipTheme.border, lineWidth: 1))
                 }
-                .padding(16)
-                .frame(maxWidth: .infinity, minHeight: 180, maxHeight: 260, alignment: .topLeading)
-                .background(KlipTheme.card)
-                .clipShape(RoundedRectangle(cornerRadius: 12))
-                .overlay(RoundedRectangle(cornerRadius: 12).stroke(KlipTheme.border, lineWidth: 1))
 
                 VStack(spacing: 10) {
                     metadataRow("Device", value: entry.sourceDevice)
@@ -557,11 +585,15 @@ public struct MainWindowView: View {
                     )
 
                     ForEach(coordinator.peers) { peer in
+                        let online = peer.isOnline()
                         deviceCard(
                             title: peer.deviceName,
                             subtitle: "\(peer.host):\(peer.httpPort) · \(peer.platform)",
-                            status: peer.isOnline() ? "Connected" : "Offline",
-                            isOnline: peer.isOnline()
+                            status: online ? "Connected" : "Offline",
+                            isOnline: online,
+                            onRemove: online ? nil : {
+                                coordinator.removePeer(deviceId: peer.deviceId)
+                            }
                         )
                     }
                 }
@@ -641,11 +673,25 @@ public struct MainWindowView: View {
         }
     }
 
-    private func deviceCard(title: String, subtitle: String, status: String, isOnline: Bool) -> some View {
+    private func deviceCard(title: String, subtitle: String, status: String, isOnline: Bool, onRemove: (() -> Void)? = nil) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(title)
-                .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(KlipTheme.textPrimary)
+            HStack(alignment: .top) {
+                Text(title)
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(KlipTheme.textPrimary)
+                Spacer()
+                if let onRemove {
+                    Button {
+                        onRemove()
+                    } label: {
+                        Image(systemName: "xmark.circle")
+                            .font(.system(size: 14))
+                            .foregroundStyle(KlipTheme.textMuted)
+                    }
+                    .buttonStyle(.plain)
+                    .help("Remove offline device")
+                }
+            }
             Text(subtitle)
                 .font(.system(size: 12))
                 .foregroundStyle(KlipTheme.textSecondary)
@@ -710,7 +756,21 @@ public struct MainWindowView: View {
                             Text("Capture clipboard on this Mac")
                                 .font(.system(size: 14, weight: .semibold))
                                 .foregroundStyle(KlipTheme.textPrimary)
-                            Text("Watch NSPasteboard changes in the background (ignores images & binaries).")
+                            Text("Watch NSPasteboard changes in the background.")
+                                .font(.system(size: 12))
+                                .foregroundStyle(KlipTheme.textSecondary)
+                        }
+                    }
+                    .tint(KlipTheme.mint)
+                }
+
+                settingCard {
+                    Toggle(isOn: $coordinator.settings.syncImagesEnabled) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Sync screenshots & images")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(KlipTheme.textPrimary)
+                            Text("Sync copied screenshots and images up to 5 MB across paired devices.")
                                 .font(.system(size: 12))
                                 .foregroundStyle(KlipTheme.textSecondary)
                         }
@@ -929,6 +989,7 @@ public struct MainWindowView: View {
         case .text: return "textformat"
         case .link: return "link"
         case .color: return "paintpalette"
+        case .image: return "photo"
         }
     }
 }

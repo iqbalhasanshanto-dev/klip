@@ -15,6 +15,7 @@ public final class KlipSettings {
         static let sharedToken = "klip.sharedToken"
         static let autoSyncEnabled = "klip.autoSyncEnabled"
         static let captureLocalClipboard = "klip.captureLocalClipboard"
+        static let syncImagesEnabled = "klip.syncImagesEnabled"
         static let staticPeerIP = "klip.staticPeerIP"
         static let staticPeerPort = "klip.staticPeerPort"
     }
@@ -37,6 +38,10 @@ public final class KlipSettings {
 
     public var captureLocalClipboard: Bool {
         didSet { defaults.set(captureLocalClipboard, forKey: Keys.captureLocalClipboard) }
+    }
+
+    public var syncImagesEnabled: Bool {
+        didSet { defaults.set(syncImagesEnabled, forKey: Keys.syncImagesEnabled) }
     }
 
     public var staticPeerIP: String {
@@ -87,6 +92,12 @@ public final class KlipSettings {
             self.captureLocalClipboard = defaults.bool(forKey: Keys.captureLocalClipboard)
         } else {
             self.captureLocalClipboard = true
+        }
+
+        if defaults.object(forKey: Keys.syncImagesEnabled) != nil {
+            self.syncImagesEnabled = defaults.bool(forKey: Keys.syncImagesEnabled)
+        } else {
+            self.syncImagesEnabled = true
         }
 
         self.staticPeerIP = defaults.string(forKey: Keys.staticPeerIP) ?? ""

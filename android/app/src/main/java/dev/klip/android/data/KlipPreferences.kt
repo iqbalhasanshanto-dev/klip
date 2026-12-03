@@ -13,6 +13,7 @@ data class KlipSettings(
     val sharedToken: String,
     val staticPeerIp: String,
     val autoSyncEnabled: Boolean,
+    val syncImagesEnabled: Boolean,
 )
 
 class KlipPreferences(context: Context) {
@@ -38,6 +39,7 @@ class KlipPreferences(context: Context) {
             sharedToken = prefs.getString(KEY_SHARED_TOKEN, DEFAULT_TOKEN) ?: DEFAULT_TOKEN,
             staticPeerIp = prefs.getString(KEY_STATIC_PEER_IP, "") ?: "",
             autoSyncEnabled = prefs.getBoolean(KEY_AUTO_SYNC, true),
+            syncImagesEnabled = prefs.getBoolean(KEY_SYNC_IMAGES, true),
         )
     }
 
@@ -64,6 +66,11 @@ class KlipPreferences(context: Context) {
         _settings.value = _settings.value.copy(autoSyncEnabled = enabled)
     }
 
+    fun updateSyncImagesEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_SYNC_IMAGES, enabled).apply()
+        _settings.value = _settings.value.copy(syncImagesEnabled = enabled)
+    }
+
     companion object {
         private const val PREFS_NAME = "klip_prefs"
         private const val KEY_DEVICE_ID = "device_id"
@@ -71,6 +78,7 @@ class KlipPreferences(context: Context) {
         private const val KEY_SHARED_TOKEN = "shared_token"
         private const val KEY_STATIC_PEER_IP = "static_peer_ip"
         private const val KEY_AUTO_SYNC = "auto_sync"
+        private const val KEY_SYNC_IMAGES = "sync_images"
         const val DEFAULT_TOKEN = "klip-local-sync"
     }
 }

@@ -5,9 +5,15 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.util.Base64
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
+import dev.klip.android.BuildConfig
 import dev.klip.android.data.ClipboardFilter
 import dev.klip.android.data.ClipboardHistoryStore
 import dev.klip.android.data.KlipSettings
@@ -20,6 +26,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.io.BufferedReader
+import java.io.ByteArrayOutputStream
+import java.io.File
 import java.io.InputStreamReader
 
 class ClipboardMonitor(
@@ -65,7 +73,7 @@ class ClipboardMonitor(
     }
 
     /**
-     * Reads the current OS clipboard if permitted by Android and captures plain text/URLs.
+     * Reads the current OS clipboard if permitted by Android and captures plain text, URLs, or images.
      * Returns true if a new or deduplicated clip was captured, false if blocked/empty/ignored.
      */
     fun captureCurrentClipboard(): Boolean {
@@ -76,36 +84,84 @@ class ClipboardMonitor(
             clipboardManager.primaryClip
         } catch (_: SecurityException) {
             null
-        }
-        val text = ClipboardFilter.extractPlainText(clipData) ?: return false
-        val hash = CryptoAuth.sha256Hex(text)
+        } ?: return false
 
+        val text = ClipboardFilter.extractPlainText(clipData)
+        if (text != null) {
+            val hash = CryptoAuth.sha256Hex(text)
+            if (store.shouldIgnoreLocalClipboardHash(hash)) {
+                return false
+            }
+            store.clearRemoteSuppressionIfDifferent(hash)
+            val result = store.upsertClip(
+                text = text,
+                sourceDevice = settings.deviceName,
+            )
+            val entry = result.entry ?: return false
+            onLocalClipCaptured(entry)
+            return true
+        }
+
+        if (settings.syncImagesEnabled) {
+            val imageUri = ClipboardFilter.extractImageUri(context, clipData)
+            if (imageUri != null) {
+                return captureImageUriInternal(imageUri, settings.deviceName, writeBackToClipboard = false)
+            }
+        }
+        return false
+    }
+
+    fun captureSharedImage(uri: Uri): ClipEntry? {
+        val settings = settingsProvider()
+        if (!settings.syncImagesEnabled) return null
+        val b64 = encodeCompressedImageBase64(uri) ?: return null
+        val hash = CryptoAuth.sha256Hex(b64)
+        store.markReceivedRemote(hash)
+        val result = store.upsertClip(
+            text = "Image",
+            sourceDevice = settings.deviceName,
+            contentType = "image",
+            imageBase64 = b64,
+        )
+        val entry = result.entry ?: return null
+        onLocalClipCaptured(entry)
+        return entry
+    }
+
+    private fun captureImageUriInternal(
+        uri: Uri,
+        sourceDevice: String,
+        writeBackToClipboard: Boolean,
+    ): Boolean {
+        val b64 = encodeCompressedImageBase64(uri) ?: return false
+        val hash = CryptoAuth.sha256Hex(b64)
         if (store.shouldIgnoreLocalClipboardHash(hash)) {
             return false
         }
         store.clearRemoteSuppressionIfDifferent(hash)
-
         val result = store.upsertClip(
-            text = text,
-            sourceDevice = settings.deviceName,
+            text = "Image",
+            sourceDevice = sourceDevice,
+            contentType = "image",
+            imageBase64 = b64,
         )
         val entry = result.entry ?: return false
+        if (writeBackToClipboard) {
+            writeEntryToLocalClipboard(entry)
+        }
         onLocalClipCaptured(entry)
         return true
     }
 
     /**
-     * Writes an incoming remote clip to the local Android clipboard while arming loop prevention.
+     * Writes an incoming remote clip (text or image) to the local Android clipboard while arming loop prevention.
      */
     fun writeRemoteClipToClipboard(entry: ClipEntry) {
-        if (!settingsProvider().autoSyncEnabled) return
+        val settings = settingsProvider()
+        if (!settings.autoSyncEnabled) return
+        if (entry.isImage && !settings.syncImagesEnabled) return
         store.markReceivedRemote(entry.hash)
-        mainHandler.post {
-            try {
-                clipboardManager.setPrimaryClip(ClipData.newPlainText("Klip", entry.text))
-            } catch (_: Exception) {
-            }
-        }
+        writeEntryToLocalClipboard(entry)
     }
 
     /**
@@ -115,12 +171,7 @@ class ClipboardMonitor(
         val settings = settingsProvider()
         val bumped = store.bumpEntryToTop(entry, settings.deviceName)
         store.markReceivedRemote(bumped.hash)
-        mainHandler.post {
-            try {
-                clipboardManager.setPrimaryClip(ClipData.newPlainText("Klip", bumped.text))
-            } catch (_: Exception) {
-            }
-        }
+        writeEntryToLocalClipboard(bumped)
         onLocalClipCaptured(bumped)
     }
 
@@ -134,12 +185,7 @@ class ClipboardMonitor(
         )
         val entry = result.entry ?: return null
         store.markReceivedRemote(entry.hash)
-        mainHandler.post {
-            try {
-                clipboardManager.setPrimaryClip(ClipData.newPlainText("Klip", entry.text))
-            } catch (_: Exception) {
-            }
-        }
+        writeEntryToLocalClipboard(entry)
         onLocalClipCaptured(entry)
         return entry
     }
@@ -147,6 +193,66 @@ class ClipboardMonitor(
     fun refreshLogcatWatcher() {
         if (started && logcatJob == null && hasReadLogsPermission()) {
             startLogcatWatcherIfPermitted()
+        }
+    }
+
+    private fun writeEntryToLocalClipboard(entry: ClipEntry) {
+        if (entry.isImage && !entry.imageBase64.isNullOrBlank()) {
+            val clipUri = saveImageAndGetContentUri(entry.hash, entry.imageBase64)
+            if (clipUri != null) {
+                mainHandler.post {
+                    try {
+                        clipboardManager.setPrimaryClip(ClipData.newUri(context.contentResolver, "Klip", clipUri))
+                    } catch (_: Exception) {
+                    }
+                }
+            }
+            return
+        }
+        mainHandler.post {
+            try {
+                clipboardManager.setPrimaryClip(ClipData.newPlainText("Klip", entry.text))
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    private fun saveImageAndGetContentUri(hash: String, base64Data: String): Uri? {
+        return try {
+            val bytes = Base64.decode(base64Data, Base64.DEFAULT)
+            val clipsDir = File(context.cacheDir, "clips").apply { mkdirs() }
+            val imageFile = File(clipsDir, "$hash.png")
+            if (!imageFile.exists()) {
+                imageFile.writeBytes(bytes)
+            }
+            FileProvider.getUriForFile(
+                context,
+                "${BuildConfig.APPLICATION_ID}.fileprovider",
+                imageFile,
+            )
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun encodeCompressedImageBase64(uri: Uri): String? {
+        return try {
+            val bitmap = context.contentResolver.openInputStream(uri)?.use { stream ->
+                BitmapFactory.decodeStream(stream)
+            } ?: return null
+
+            val out = ByteArrayOutputStream()
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+            var bytes = out.toByteArray()
+            if (bytes.size > 4_500_000) {
+                out.reset()
+                bitmap.compress(Bitmap.CompressFormat.JPEG, 82, out)
+                bytes = out.toByteArray()
+            }
+            if (bytes.size > MAX_IMAGE_BYTES) return null
+            Base64.encodeToString(bytes, Base64.NO_WRAP)
+        } catch (_: Exception) {
+            null
         }
     }
 
@@ -182,5 +288,9 @@ class ClipboardMonitor(
                 delay(3_000L)
             }
         }
+    }
+
+    companion object {
+        private const val MAX_IMAGE_BYTES = 5 * 1024 * 1024
     }
 }

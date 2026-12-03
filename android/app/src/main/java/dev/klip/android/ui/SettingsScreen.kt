@@ -40,11 +40,14 @@ import dev.klip.android.ui.theme.KlipColors
 fun SettingsScreen(
     settings: KlipSettings,
     hasReadLogsPermission: Boolean,
+    isAccessibilityEnabled: Boolean,
     currentVersion: String,
     isCheckingUpdates: Boolean,
     updateStatusMessage: String?,
     onCheckForUpdates: () -> Unit,
     onToggleAutoSync: (Boolean) -> Unit,
+    onToggleSyncImages: (Boolean) -> Unit,
+    onOpenAccessibilitySettings: () -> Unit,
     onSaveTokenAndName: (token: String, deviceName: String) -> Unit,
     onCopyAdbCommand: (String) -> Unit,
     onClearHistory: () -> Unit,
@@ -106,6 +109,48 @@ fun SettingsScreen(
                 Switch(
                     checked = settings.autoSyncEnabled,
                     onCheckedChange = onToggleAutoSync,
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = KlipColors.TextOnMint,
+                        checkedTrackColor = KlipColors.Mint,
+                        uncheckedThumbColor = KlipColors.TextSecondary,
+                        uncheckedTrackColor = KlipColors.SurfaceCardElevated,
+                    ),
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        // Sync Screenshots & Images Toggle
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = KlipColors.SurfaceCard,
+            shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(1.dp, KlipColors.BorderSubtle),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Sync screenshots & images",
+                        color = KlipColors.TextPrimary,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        text = "Sync copied screenshots and images up to 5 MB",
+                        color = KlipColors.TextSecondary,
+                        fontSize = 13.sp,
+                    )
+                }
+                Switch(
+                    checked = settings.syncImagesEnabled,
+                    onCheckedChange = onToggleSyncImages,
                     colors = SwitchDefaults.colors(
                         checkedThumbColor = KlipColors.TextOnMint,
                         checkedTrackColor = KlipColors.Mint,
@@ -251,19 +296,39 @@ fun SettingsScreen(
                         fontSize = 16.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
+                    val modeBadge = when {
+                        isAccessibilityEnabled -> "Auto-capture active"
+                        hasReadLogsPermission -> "READ_LOGS granted"
+                        else -> "Zero-ADB setup"
+                    }
                     Text(
-                        text = if (hasReadLogsPermission) "READ_LOGS granted" else "Zero-ADB mode",
-                        color = if (hasReadLogsPermission) KlipColors.Mint else KlipColors.TextSecondary,
+                        text = modeBadge,
+                        color = if (isAccessibilityEnabled || hasReadLogsPermission) KlipColors.Mint else KlipColors.TextSecondary,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
                 }
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = "Android restricts background clipboard reads. Use the \"Push to Mac\" Quick Settings Tile or \"Send to Klip\" in the Share Sheet anytime—or run this one-line ADB command once for automatic background capture:",
+                    text = "Enable Klip Auto-Capture in Accessibility Settings for zero-ADB background Phone → Mac sync (window content reading is disabled), or use the Quick Settings Tile / Share Sheet:",
                     color = KlipColors.TextSecondary,
                     fontSize = 13.sp,
                 )
+                Spacer(modifier = Modifier.height(10.dp))
+                Button(
+                    onClick = onOpenAccessibilitySettings,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = KlipColors.Mint,
+                        contentColor = KlipColors.TextOnMint,
+                    ),
+                ) {
+                    Text(
+                        if (isAccessibilityEnabled) "Accessibility Settings (Enabled)" else "Enable in Accessibility Settings",
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
                 Spacer(modifier = Modifier.height(10.dp))
                 Surface(
                     modifier = Modifier.fillMaxWidth(),

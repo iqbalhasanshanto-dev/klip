@@ -139,8 +139,13 @@ class LocalHttpServer(
                     }
                     val rawBody = String(bodyBytes, 0, offset, StandardCharsets.UTF_8)
                     val entry = ClipEntry.fromJson(JSONObject(rawBody))
-                    if (entry == null || CryptoAuth.sha256Hex(entry.text) != entry.hash) {
+                    if (entry == null || entry.expectedHash() != entry.hash.lowercase()) {
                         sendJson(socket, 400, "Bad Request", JSONObject().put("error", "invalid_clip").toString())
+                        return
+                    }
+
+                    if (entry.isImage && !settings.syncImagesEnabled) {
+                        sendJson(socket, 200, "OK", JSONObject().put("accepted", false).put("deduplicated", false).toString())
                         return
                     }
 
@@ -150,6 +155,8 @@ class LocalHttpServer(
                         sourceDevice = entry.sourceDevice,
                         createdAt = entry.createdAt,
                         id = entry.id,
+                        contentType = entry.contentType,
+                        imageBase64 = entry.imageBase64,
                     )
                     if (!result.expired) {
                         onRemoteClipReceived(result.entry ?: entry)
@@ -260,6 +267,6 @@ class LocalHttpServer(
 
     companion object {
         const val PORT = 5050
-        private const val MAX_BODY_BYTES = 2 * 1024 * 1024 // 2 MB plain text cap
+        private const val MAX_BODY_BYTES = 8 * 1024 * 1024 // 8 MB cap (supports ~5 MB base64 images)
     }
 }

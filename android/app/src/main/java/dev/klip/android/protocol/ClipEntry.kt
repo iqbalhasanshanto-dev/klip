@@ -7,6 +7,7 @@ enum class ClipKind {
     TEXT,
     LINK,
     COLOR,
+    IMAGE,
 }
 
 data class ClipEntry(
@@ -15,9 +16,22 @@ data class ClipEntry(
     val hash: String,
     val sourceDevice: String,
     val createdAt: Long,
+    val contentType: String = "text",
+    val imageBase64: String? = null,
 ) {
+    val isImage: Boolean
+        get() = contentType == "image" && !imageBase64.isNullOrBlank()
+
     val kind: ClipKind
-        get() = classify(text)
+        get() = if (isImage) ClipKind.IMAGE else classify(text)
+
+    fun expectedHash(): String {
+        return if (isImage && imageBase64 != null) {
+            CryptoAuth.sha256Hex(imageBase64)
+        } else {
+            CryptoAuth.sha256Hex(text)
+        }
+    }
 
     fun toJson(): JSONObject = JSONObject().apply {
         put("id", id)
@@ -25,6 +39,10 @@ data class ClipEntry(
         put("hash", hash)
         put("sourceDevice", sourceDevice)
         put("createdAt", createdAt)
+        put("contentType", contentType)
+        if (!imageBase64.isNullOrBlank()) {
+            put("imageBase64", imageBase64)
+        }
     }
 
     companion object {
@@ -49,15 +67,24 @@ data class ClipEntry(
             val hash = json.optString("hash", "").trim().lowercase()
             val sourceDevice = json.optString("sourceDevice", "").trim()
             val createdAt = json.optLong("createdAt", -1L)
-            if (id.isEmpty() || text.isBlank() || hash.length != 64 || sourceDevice.isEmpty() || createdAt <= 0L) {
+            val contentType = json.optString("contentType", "text").ifBlank { "text" }
+            val imageBase64 = json.optString("imageBase64", "").ifBlank { null }
+            if (id.isEmpty() || hash.length != 64 || sourceDevice.isEmpty() || createdAt <= 0L) {
+                return null
+            }
+            if (contentType == "image") {
+                if (imageBase64.isNullOrBlank()) return null
+            } else if (text.isBlank()) {
                 return null
             }
             return ClipEntry(
                 id = id,
-                text = text,
+                text = text.ifBlank { "Image" },
                 hash = hash,
                 sourceDevice = sourceDevice,
                 createdAt = createdAt,
+                contentType = contentType,
+                imageBase64 = imageBase64,
             )
         }
 

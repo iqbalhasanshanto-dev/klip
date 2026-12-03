@@ -11,7 +11,7 @@ This document defines the shared transport, discovery, data model, sync/loop-pre
 - **Zero Cloud:** All discovery and clipboard transfer occur directly between paired devices over the local network (Wi-Fi LAN, mobile hotspot) or a user-configured peer IP (e.g., Tailscale).
 - **Zero Telemetry:** No analytics, crash reporters, or third-party tracking SDKs.
 - **Minimal Dependencies:** Built on native platform networking and crypto APIs (`Network.framework` / `URLSession` / `CryptoKit` on macOS; `java.net` / `HttpURLConnection` / `MessageDigest` / Jetpack on Android) with zero heavy external libraries.
-- **Plain Text & URLs Only:** Images, screenshots, and binary blobs are ignored so they never overwrite or pollute text clipboard history.
+- **Plain Text, URLs & Optional Images/Screenshots:** Supports plain text, URLs, and (when **Sync screenshots & images** is enabled) compressed PNG/JPEG images up to ~5 MB (`contentType: "image"`, `imageBase64`). Non-text binary files remain ignored.
 
 ---
 
@@ -116,10 +116,12 @@ Both macOS and Android store and exchange clipboard entries using this exact str
 | Field | Type | Description |
 | :--- | :--- | :--- |
 | `id` | `string` (UUID v4) | Unique identifier for the entry |
-| `text` | `string` (UTF-8) | Plain text or URL content |
-| `hash` | `string` (64-char hex) | Lowercase hex `SHA-256` digest of `text` UTF-8 bytes |
+| `text` | `string` (UTF-8) | Plain text, URL content, or label (`"Image"`) when `contentType == "image"` |
+| `hash` | `string` (64-char hex) | Lowercase hex `SHA-256` digest of `text` (or `imageBase64` when `contentType == "image"`) |
 | `sourceDevice` | `string` | Human-readable name of the originating device |
 | `createdAt` | `integer` (int64) | Unix epoch timestamp in **milliseconds** |
+| `contentType` | `string` (optional) | `"text"` (default if omitted) or `"image"` |
+| `imageBase64` | `string` (optional) | Base64-encoded compressed PNG/JPEG payload (up to ~5 MB) when `contentType == "image"` |
 
 *(Optional local-only UI/queue flags such as `pendingSync: boolean` may be stored locally on disk, but are not required on the wire.)*
 

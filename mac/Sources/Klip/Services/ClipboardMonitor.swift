@@ -11,16 +11,19 @@ public final class ClipboardMonitor {
     public var onLocalClipCaptured: ((ClipEntry) -> Void)?
     private let deviceNameProvider: () -> String
     private let isCaptureEnabled: () -> Bool
+    private let isImageSyncEnabled: () -> Bool
 
     public init(
         pasteboard: NSPasteboard = .general,
         deviceNameProvider: @escaping () -> String,
-        isCaptureEnabled: @escaping () -> Bool
+        isCaptureEnabled: @escaping () -> Bool,
+        isImageSyncEnabled: @escaping () -> Bool = { true }
     ) {
         self.pasteboard = pasteboard
         self.lastChangeCount = pasteboard.changeCount
         self.deviceNameProvider = deviceNameProvider
         self.isCaptureEnabled = isCaptureEnabled
+        self.isImageSyncEnabled = isImageSyncEnabled
     }
 
     public func start() {
@@ -42,13 +45,41 @@ public final class ClipboardMonitor {
     public func applyRemoteClip(_ entry: ClipEntry) {
         lastReceivedRemoteHash = entry.hash
         pasteboard.clearContents()
-        pasteboard.setString(entry.text, forType: .string)
+        if entry.isImage,
+           let b64 = entry.imageBase64,
+           let rawData = Data(base64Encoded: b64),
+           let nsImage = NSImage(data: rawData),
+           let tiff = nsImage.tiffRepresentation,
+           let rep = NSBitmapImageRep(data: tiff),
+           let pngData = rep.representation(using: .png, properties: [:]) {
+            pasteboard.setData(pngData, forType: .png)
+        } else {
+            pasteboard.setString(entry.text, forType: .string)
+        }
         lastChangeCount = pasteboard.changeCount
     }
 
     /// Writes a user-selected clip from the in-app history to the local pasteboard.
-    public func writeUserSelectedText(_ text: String) {
+    public func writeUserSelectedEntry(_ entry: ClipEntry) {
         // Clear remote echo suppression since this is an explicit user action
+        lastReceivedRemoteHash = nil
+        pasteboard.clearContents()
+        if entry.isImage,
+           let b64 = entry.imageBase64,
+           let rawData = Data(base64Encoded: b64),
+           let nsImage = NSImage(data: rawData),
+           let tiff = nsImage.tiffRepresentation,
+           let rep = NSBitmapImageRep(data: tiff),
+           let pngData = rep.representation(using: .png, properties: [:]) {
+            pasteboard.setData(pngData, forType: .png)
+        } else {
+            pasteboard.setString(entry.text, forType: .string)
+        }
+        lastChangeCount = pasteboard.changeCount
+    }
+
+    /// Writes a user-selected clip text from the in-app history to the local pasteboard.
+    public func writeUserSelectedText(_ text: String) {
         lastReceivedRemoteHash = nil
         pasteboard.clearContents()
         pasteboard.setString(text, forType: .string)
@@ -82,11 +113,50 @@ public final class ClipboardMonitor {
         lastChangeCount = currentCount
 
         guard isCaptureEnabled() else { return }
-        guard let extractedText = extractPlainTextOrURL(from: pasteboard) else { return }
-
-        if let entry = processCapturedText(extractedText) {
+        if let extractedText = extractPlainTextOrURL(from: pasteboard),
+           let entry = processCapturedText(extractedText) {
             onLocalClipCaptured?(entry)
+            return
         }
+
+        if isImageSyncEnabled(), let imageEntry = extractCompressedImageEntry(from: pasteboard) {
+            onLocalClipCaptured?(imageEntry)
+        }
+    }
+
+    private func extractCompressedImageEntry(from pasteboard: NSPasteboard) -> ClipEntry? {
+        let rawData = pasteboard.data(forType: .png) ?? pasteboard.data(forType: .tiff)
+        guard let rawData,
+              let nsImage = NSImage(data: rawData),
+              let tiff = nsImage.tiffRepresentation,
+              let rep = NSBitmapImageRep(data: tiff) else {
+            return nil
+        }
+
+        // Prefer PNG; fall back to JPEG if PNG exceeds 4.5 MB
+        let maxBytes = 5 * 1024 * 1024
+        var compressed = rep.representation(using: .png, properties: [:])
+        if let png = compressed, png.count > 4_500_000 {
+            compressed = rep.representation(using: .jpeg, properties: [.compressionFactor: 0.82])
+        }
+        guard let imageData = compressed, imageData.count <= maxBytes else {
+            return nil
+        }
+
+        let b64 = imageData.base64EncodedString()
+        let hash = CryptoAuth.sha256Hex(b64)
+        if hash == lastReceivedRemoteHash {
+            return nil
+        }
+        lastReceivedRemoteHash = nil
+        return ClipEntry(
+            text: "Image",
+            hash: hash,
+            sourceDevice: deviceNameProvider(),
+            createdAt: ClipboardHistoryStore.currentEpochMs(),
+            contentType: "image",
+            imageBase64: b64
+        )
     }
 
     /// Reads plain text or URL only; ignores images, screenshots, and binary blobs.

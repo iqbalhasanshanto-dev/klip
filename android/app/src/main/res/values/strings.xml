@@ -2,4 +2,6 @@
     <string name="app_name">Klip</string>
     <string name="tile_label">Push to Mac</string>
     <string name="share_label">Send to Klip</string>
+    <string name="accessibility_service_label">Klip Auto-Capture</string>
+    <string name="accessibility_service_description">Allows Klip to sync your copied text, links, and screenshots to your Mac in the background without ADB. Klip never reads window content.</string>
 </resources>

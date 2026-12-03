@@ -2,6 +2,8 @@ package dev.klip.android.data
 
 import android.content.ClipData
 import android.content.ClipDescription
+import android.content.Context
+import android.net.Uri
 
 object ClipboardFilter {
     private val ALLOWED_MIME_TYPES = setOf(
@@ -9,6 +11,23 @@ object ClipboardFilter {
         ClipDescription.MIMETYPE_TEXT_URILIST,
         ClipDescription.MIMETYPE_TEXT_HTML,
     )
+
+    fun extractImageUri(context: Context, clipData: ClipData?): Uri? {
+        if (clipData == null || clipData.itemCount == 0) return null
+        val item = clipData.getItemAt(0)
+        val uri = item.uri ?: return null
+        val description = clipData.description
+        for (i in 0 until description.mimeTypeCount) {
+            if (description.getMimeType(i).lowercase().startsWith("image/")) {
+                return uri
+            }
+        }
+        val resolvedType = runCatching { context.contentResolver.getType(uri) }.getOrNull()?.lowercase()
+        if (resolvedType != null && resolvedType.startsWith("image/")) {
+            return uri
+        }
+        return null
+    }
 
     /**
      * Extracts plain text or URL content from [clipData].

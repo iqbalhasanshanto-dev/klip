@@ -3,6 +3,7 @@ import SwiftUI
 public struct KlipMenuBarView: View {
     @Bindable var coordinator: KlipCoordinator
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.dismiss) private var dismiss
     @State private var searchText = ""
 
     public init(coordinator: KlipCoordinator) {
@@ -136,6 +137,7 @@ public struct KlipMenuBarView: View {
             // Footer actions
             HStack {
                 Button {
+                    dismiss()
                     openWindow(id: "main")
                     NSApp.activate(ignoringOtherApps: true)
                     coordinator.onUIOpened()

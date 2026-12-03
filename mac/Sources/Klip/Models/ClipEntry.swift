@@ -4,12 +4,14 @@ public enum ClipKind: String, CaseIterable, Sendable {
     case text
     case link
     case color
+    case image
 
     public var label: String {
         switch self {
         case .text: return "TEXT"
         case .link: return "LINK"
         case .color: return "COLOR"
+        case .image: return "IMAGE"
         }
     }
 }
@@ -20,22 +22,46 @@ public struct ClipEntry: Codable, Identifiable, Equatable, Hashable, Sendable {
     public let hash: String
     public var sourceDevice: String
     public var createdAt: Int64
+    public var contentType: String?
+    public var imageBase64: String?
 
     public init(
         id: String = UUID().uuidString.lowercased(),
         text: String,
         hash: String? = nil,
         sourceDevice: String,
-        createdAt: Int64 = Int64(Date().timeIntervalSince1970 * 1000)
+        createdAt: Int64 = Int64(Date().timeIntervalSince1970 * 1000),
+        contentType: String? = "text",
+        imageBase64: String? = nil
     ) {
         self.id = id
         self.text = text
-        self.hash = hash ?? CryptoAuth.sha256Hex(text)
+        self.contentType = contentType
+        self.imageBase64 = imageBase64
+        if contentType == "image", let b64 = imageBase64 {
+            self.hash = hash ?? CryptoAuth.sha256Hex(b64)
+        } else {
+            self.hash = hash ?? CryptoAuth.sha256Hex(text)
+        }
         self.sourceDevice = sourceDevice
         self.createdAt = createdAt
     }
 
+    public var isImage: Bool {
+        contentType == "image" && !(imageBase64 ?? "").isEmpty
+    }
+
+    public var expectedHash: String {
+        if isImage, let b64 = imageBase64 {
+            return CryptoAuth.sha256Hex(b64)
+        }
+        return CryptoAuth.sha256Hex(text)
+    }
+
     public var kind: ClipKind {
+        if isImage {
+            return .image
+        }
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if Self.isValidHexColor(trimmed) {
             return .color
