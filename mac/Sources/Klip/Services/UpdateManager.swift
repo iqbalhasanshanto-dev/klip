@@ -64,53 +64,114 @@ public final class UpdateManager {
         request.setValue("Klip-macOS/\(currentVersion)", forHTTPHeaderField: "User-Agent")
         request.timeoutInterval = 10
 
+        var apiStatus: Int?
+        var apiError: Error?
+
         do {
             let (data, response) = try await URLSession.shared.data(for: request)
-            guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
-                if manual {
-                    statusMessage = "Unable to check for updates right now."
+            if let http = response as? HTTPURLResponse, http.statusCode == 200 {
+                let decoded = try JSONDecoder().decode(GitHubReleaseDTO.self, from: data)
+                let latestVersion = Self.normalizeVersion(decoded.tag_name)
+                let assetURLString = decoded.assets.first(where: { $0.name == "Klip-macOS.zip" })?.browser_download_url
+                    ?? "https://github.com/iqbalhasanshanto-dev/klip/releases/download/\(decoded.tag_name)/Klip-macOS.zip"
+                if let downloadURL = URL(string: assetURLString),
+                   let htmlURL = URL(string: decoded.html_url) {
+                    applyFetchedRelease(
+                        ReleaseInfo(
+                            version: latestVersion,
+                            tagName: decoded.tag_name,
+                            notes: decoded.body?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "",
+                            downloadURL: downloadURL,
+                            htmlURL: htmlURL
+                        ),
+                        manual: manual
+                    )
+                    return
                 }
-                return
+            } else if let http = response as? HTTPURLResponse {
+                apiStatus = http.statusCode
             }
+        } catch {
+            apiError = error
+        }
 
-            let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
-            defaults.set(Double(nowMs), forKey: Keys.lastCheckMs)
+        // Fallback: follow https://github.com/.../releases/latest redirect (no API rate limit)
+        let webLatestURL = URL(string: "https://github.com/iqbalhasanshanto-dev/klip/releases/latest")!
+        var webRequest = URLRequest(url: webLatestURL)
+        webRequest.setValue("text/html", forHTTPHeaderField: "Accept")
+        webRequest.setValue("Klip-macOS/\(currentVersion)", forHTTPHeaderField: "User-Agent")
+        webRequest.timeoutInterval = 10
 
-            let decoded = try JSONDecoder().decode(GitHubReleaseDTO.self, from: data)
-            let latestVersion = Self.normalizeVersion(decoded.tag_name)
-
-            guard Self.isNewerVersion(latest: latestVersion, current: currentVersion) else {
-                availableRelease = nil
-                if manual {
-                    statusMessage = "You're up to date (v\(currentVersion))."
+        do {
+            let (_, webResponse) = try await URLSession.shared.data(for: webRequest)
+            if let http = webResponse as? HTTPURLResponse,
+               (200...299).contains(http.statusCode),
+               let finalURL = http.url,
+               let tagName = Self.extractTag(from: finalURL) {
+                let latestVersion = Self.normalizeVersion(tagName)
+                if let downloadURL = URL(string: "https://github.com/iqbalhasanshanto-dev/klip/releases/download/\(tagName)/Klip-macOS.zip"),
+                   let htmlURL = URL(string: "https://github.com/iqbalhasanshanto-dev/klip/releases/tag/\(tagName)") {
+                    applyFetchedRelease(
+                        ReleaseInfo(
+                            version: latestVersion,
+                            tagName: tagName,
+                            notes: "",
+                            downloadURL: downloadURL,
+                            htmlURL: htmlURL
+                        ),
+                        manual: manual
+                    )
+                    return
                 }
-                return
+            } else if manual {
+                let webStatus = (webResponse as? HTTPURLResponse)?.statusCode
+                statusMessage = Self.formatFailureMessage(apiStatus: apiStatus, apiError: apiError, webStatus: webStatus, webError: nil)
             }
-
-            if !manual && skippedVersion == latestVersion {
-                return
-            }
-
-            let assetURLString = decoded.assets.first(where: { $0.name == "Klip-macOS.zip" })?.browser_download_url
-                ?? decoded.html_url
-            guard let downloadURL = URL(string: assetURLString),
-                  let htmlURL = URL(string: decoded.html_url) else {
-                return
-            }
-
-            availableRelease = ReleaseInfo(
-                version: latestVersion,
-                tagName: decoded.tag_name,
-                notes: decoded.body?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "",
-                downloadURL: downloadURL,
-                htmlURL: htmlURL
-            )
-            statusMessage = nil
         } catch {
             if manual {
-                statusMessage = "Update check failed: \(error.localizedDescription)"
+                statusMessage = Self.formatFailureMessage(apiStatus: apiStatus, apiError: apiError, webStatus: nil, webError: error)
             }
         }
+    }
+
+    private func applyFetchedRelease(_ release: ReleaseInfo, manual: Bool) {
+        let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
+        defaults.set(Double(nowMs), forKey: Keys.lastCheckMs)
+
+        guard Self.isNewerVersion(latest: release.version, current: currentVersion) else {
+            availableRelease = nil
+            if manual {
+                statusMessage = "You're up to date (v\(currentVersion))."
+            }
+            return
+        }
+
+        if !manual && skippedVersion == release.version {
+            return
+        }
+
+        availableRelease = release
+        statusMessage = nil
+    }
+
+    private static func extractTag(from url: URL) -> String? {
+        let path = url.path
+        guard let range = path.range(of: "/releases/tag/") else { return nil }
+        let tag = String(path[range.upperBound...]).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        return tag.isEmpty ? nil : tag
+    }
+
+    private static func formatFailureMessage(apiStatus: Int?, apiError: Error?, webStatus: Int?, webError: Error?) -> String {
+        if let webError {
+            return "Update check failed: \(webError.localizedDescription)"
+        }
+        if let webStatus {
+            return "Update check failed (API: \(apiStatus.map(String.init) ?? "err"), Web: HTTP \(webStatus))."
+        }
+        if let apiError {
+            return "Update check failed: \(apiError.localizedDescription)"
+        }
+        return "Update check failed (HTTP \(apiStatus ?? 0))."
     }
 
     public func skipAvailableVersion() {

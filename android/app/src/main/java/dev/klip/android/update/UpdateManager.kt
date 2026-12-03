@@ -59,67 +59,126 @@ class UpdateManager(
         if (manual) _statusMessage.value = null
 
         scope.launch(Dispatchers.IO) {
-            var conn: HttpURLConnection? = null
             try {
-                conn = (URL(LATEST_RELEASE_API).openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 8_000
-                    readTimeout = 8_000
-                    setRequestProperty("Accept", "application/vnd.github+json")
-                    setRequestProperty("User-Agent", "Klip-Android/$currentVersion")
-                }
-                if (conn.responseCode != 200) {
-                    if (manual) _statusMessage.value = "Unable to check for updates right now."
-                    return@launch
-                }
+                var apiStatus: Int? = null
+                var apiError: Exception? = null
+                var conn: HttpURLConnection? = null
 
-                prefs.edit().putLong(KEY_LAST_CHECK_MS, System.currentTimeMillis()).apply()
-
-                val body = conn.inputStream.bufferedReader().use { it.readText() }
-                val json = JSONObject(body)
-                val tagName = json.optString("tag_name", "")
-                val latestVersion = normalizeVersion(tagName)
-
-                if (!isNewerVersion(latestVersion, currentVersion)) {
-                    _availableRelease.value = null
-                    if (manual) _statusMessage.value = "You're up to date (v$currentVersion)."
-                    return@launch
-                }
-
-                val skipped = prefs.getString(KEY_SKIPPED_VERSION, null)
-                if (!manual && skipped == latestVersion) {
-                    return@launch
-                }
-
-                val assets = json.optJSONArray("assets")
-                var apkUrl: String? = null
-                if (assets != null) {
-                    for (i in 0 until assets.length()) {
-                        val asset = assets.optJSONObject(i) ?: continue
-                        if (asset.optString("name") == "Klip-android.apk") {
-                            apkUrl = asset.optString("browser_download_url")
-                            break
-                        }
+                try {
+                    conn = (URL(LATEST_RELEASE_API).openConnection() as HttpURLConnection).apply {
+                        connectTimeout = 8_000
+                        readTimeout = 8_000
+                        setRequestProperty("Accept", "application/vnd.github+json")
+                        setRequestProperty("User-Agent", "Klip-Android/$currentVersion")
                     }
+                    val code = conn.responseCode
+                    if (code == 200) {
+                        val body = conn.inputStream.bufferedReader().use { it.readText() }
+                        val json = JSONObject(body)
+                        val tagName = json.optString("tag_name", "")
+                        val latestVersion = normalizeVersion(tagName)
+                        val assets = json.optJSONArray("assets")
+                        var apkUrl: String? = null
+                        if (assets != null) {
+                            for (i in 0 until assets.length()) {
+                                val asset = assets.optJSONObject(i) ?: continue
+                                if (asset.optString("name") == "Klip-android.apk") {
+                                    apkUrl = asset.optString("browser_download_url")
+                                    break
+                                }
+                            }
+                        }
+                        val htmlUrl = json.optString(
+                            "html_url",
+                            "https://github.com/iqbalhasanshanto-dev/klip/releases/tag/$tagName",
+                        )
+                        val downloadUrl = apkUrl
+                            ?: "https://github.com/iqbalhasanshanto-dev/klip/releases/download/$tagName/Klip-android.apk"
+                        applyFetchedRelease(
+                            AndroidReleaseInfo(
+                                version = latestVersion,
+                                tagName = tagName,
+                                notes = json.optString("body", "").trim(),
+                                downloadUrl = downloadUrl,
+                                htmlUrl = htmlUrl,
+                            ),
+                            manual = manual,
+                        )
+                        return@launch
+                    } else {
+                        apiStatus = code
+                    }
+                } catch (e: Exception) {
+                    apiError = e
+                } finally {
+                    conn?.disconnect()
                 }
-                val htmlUrl = json.optString("html_url", "")
-                val downloadUrl = apkUrl ?: htmlUrl
-                if (downloadUrl.isBlank()) return@launch
 
-                _availableRelease.value = AndroidReleaseInfo(
-                    version = latestVersion,
-                    tagName = tagName,
-                    notes = json.optString("body", "").trim(),
-                    downloadUrl = downloadUrl,
-                    htmlUrl = htmlUrl,
-                )
-                _statusMessage.value = null
-            } catch (e: Exception) {
-                if (manual) _statusMessage.value = "Update check failed: ${e.message ?: "network error"}"
+                // Fallback: follow https://github.com/.../releases/latest redirect (no API rate limit)
+                var webConn: HttpURLConnection? = null
+                try {
+                    webConn = (URL(LATEST_RELEASE_WEB).openConnection() as HttpURLConnection).apply {
+                        instanceFollowRedirects = true
+                        connectTimeout = 8_000
+                        readTimeout = 8_000
+                        setRequestProperty("Accept", "text/html")
+                        setRequestProperty("User-Agent", "Klip-Android/$currentVersion")
+                    }
+                    val webCode = webConn.responseCode
+                    webConn.inputStream?.close()
+                    val finalPath = webConn.url?.path ?: ""
+                    val tagName = extractTagFromPath(finalPath)
+                    if (webCode in 200..299 && tagName != null) {
+                        applyFetchedRelease(
+                            AndroidReleaseInfo(
+                                version = normalizeVersion(tagName),
+                                tagName = tagName,
+                                notes = "",
+                                downloadUrl = "https://github.com/iqbalhasanshanto-dev/klip/releases/download/$tagName/Klip-android.apk",
+                                htmlUrl = "https://github.com/iqbalhasanshanto-dev/klip/releases/tag/$tagName",
+                            ),
+                            manual = manual,
+                        )
+                        return@launch
+                    } else if (manual) {
+                        _statusMessage.value = "Update check failed (API: ${apiStatus ?: apiError?.message ?: "err"}, Web: HTTP $webCode)."
+                    }
+                } catch (e: Exception) {
+                    if (manual) {
+                        _statusMessage.value = "Update check failed: ${e.message ?: apiError?.message ?: "network error"}"
+                    }
+                } finally {
+                    webConn?.disconnect()
+                }
             } finally {
-                conn?.disconnect()
                 _isChecking.value = false
             }
         }
+    }
+
+    private fun applyFetchedRelease(release: AndroidReleaseInfo, manual: Boolean) {
+        prefs.edit().putLong(KEY_LAST_CHECK_MS, System.currentTimeMillis()).apply()
+
+        if (!isNewerVersion(release.version, currentVersion)) {
+            _availableRelease.value = null
+            if (manual) _statusMessage.value = "You're up to date (v$currentVersion)."
+            return
+        }
+
+        val skipped = prefs.getString(KEY_SKIPPED_VERSION, null)
+        if (!manual && skipped == release.version) {
+            return
+        }
+
+        _availableRelease.value = release
+        _statusMessage.value = null
+    }
+
+    private fun extractTagFromPath(path: String): String? {
+        val marker = "/releases/tag/"
+        val idx = path.indexOf(marker)
+        if (idx < 0) return null
+        return path.substring(idx + marker.length).trim('/').takeIf { it.isNotEmpty() }
     }
 
     fun skipAvailableVersion() {
@@ -203,6 +262,7 @@ class UpdateManager(
 
     companion object {
         private const val LATEST_RELEASE_API = "https://api.github.com/repos/iqbalhasanshanto-dev/klip/releases/latest"
+        private const val LATEST_RELEASE_WEB = "https://github.com/iqbalhasanshanto-dev/klip/releases/latest"
         private const val CHECK_INTERVAL_MS = 12L * 60L * 60L * 1000L // 12 hours
         private const val PREFS_NAME = "klip_update_prefs"
         private const val KEY_SKIPPED_VERSION = "skipped_version"
